@@ -6,7 +6,7 @@ gatherUsageStats = false
 
 [theme]
 base = "light"
-primaryColor = "#1F4FD8"
+primaryColor = "#64748B"  # widgets + table bars; the blue accent is kept for charts
 backgroundColor = "#FFFFFF"
 secondaryBackgroundColor = "#F7F7F5"
 textColor = "#111827"

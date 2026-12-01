@@ -14,7 +14,12 @@ from turbofan_pdm.api.service import (
     predict_last_cycle,
     predict_trajectory,
 )
-from turbofan_pdm.data.loader import get_test_last_cycles, load_test_subset
+from turbofan_pdm.data.loader import (
+    SENSOR_COLS,
+    SENSOR_DESCRIPTIONS,
+    get_test_last_cycles,
+    load_test_subset,
+)
 
 DETAILED_HEADING = "### Detailed Metrics"
 
@@ -77,6 +82,43 @@ def engine_trend(
     if eng.empty:
         raise ValueError(f"Engine {unit_id} not found in {subset} test set.")
     return predict_trajectory(loaded, eng)
+
+
+def sensor_label(sensor: str) -> str:
+    """Short C-MAPSS name plus meaning, e.g. ``"T50 · LPT outlet temperature"``."""
+    desc = SENSOR_DESCRIPTIONS.get(sensor, sensor)
+    short, _, rest = desc.partition(" (")
+    return f"{short} · {rest.split(',')[0].rstrip(')')}" if rest else short
+
+
+def trending_sensors(eng: pd.DataFrame, k: int = 4, window: int = 10) -> pd.DataFrame:
+    """The ``k`` sensors of one engine that trend most with cycle, standardised and smoothed.
+
+    Readings are z-scored within each operating regime (rounded ``op_setting_1``), so the
+    multi-condition subsets FD002/FD004 show degradation rather than flight-mode jumps.
+    Returns a long frame: ``cycle, sensor, label, z, rho`` (rho = Spearman with cycle).
+    """
+    regime = eng["op_setting_1"].round(0) if "op_setting_1" in eng else 0
+    cols = [c for c in SENSOR_COLS if c in eng and eng[c].std() > 1e-6]
+    grp = eng[cols].groupby(regime)
+    z = ((eng[cols] - grp.transform("mean")) / grp.transform("std").replace(0, 1)).fillna(0.0)
+    rho = z.corrwith(eng["cycle"], method="spearman").dropna()
+    top = rho.abs().sort_values(ascending=False).index[:k]
+    smooth = z[top].rolling(window, min_periods=1).mean()
+    out = smooth.assign(cycle=eng["cycle"].to_numpy()).melt(
+        id_vars="cycle", var_name="sensor", value_name="z"
+    )
+    out["label"] = out["sensor"].map(sensor_label)
+    out["rho"] = out["sensor"].map(rho)
+    return out
+
+
+def engine_sensors(raw_dir: str | Path, subset: str, unit_id: int, k: int = 4) -> pd.DataFrame:
+    test_df, _ = load_test_subset(raw_dir, subset)
+    eng = test_df[test_df["unit_id"] == unit_id].sort_values("cycle").reset_index(drop=True)
+    if eng.empty:
+        raise ValueError(f"Engine {unit_id} not found in {subset} test set.")
+    return trending_sensors(eng, k)
 
 
 # --- Status bands and P3 maintenance-policy cost table -------------------------------------

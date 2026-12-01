@@ -65,3 +65,26 @@ def test_parse_drift() -> None:
     out = parse_drift(md)
     assert out["FD001"]["summary"] == "1 of 2 features drifted"
     assert out["FD001"]["table"]["drifted"].tolist() == [True, False]
+
+
+def test_trending_sensors_picks_the_degrading_ones() -> None:
+    import numpy as np
+    import pandas as pd
+
+    from turbofan_pdm.dashboard.data import sensor_label, trending_sensors
+
+    rng = np.random.default_rng(0)
+    n = 120
+    eng = pd.DataFrame(
+        {
+            "cycle": np.arange(1, n + 1),
+            "op_setting_1": 0.0,
+            "sensor_4": np.linspace(1400, 1430, n) + rng.normal(0, 0.5, n),
+            "sensor_7": rng.normal(550, 0.5, n),
+            "sensor_1": 518.67,  # flat: ignored
+        }
+    )
+    out = trending_sensors(eng, k=1)
+    assert out["sensor"].unique().tolist() == ["sensor_4"]
+    assert len(out) == n and out["rho"].iloc[0] > 0.9
+    assert sensor_label("sensor_4") == "T50 · Total temperature at LPT outlet"

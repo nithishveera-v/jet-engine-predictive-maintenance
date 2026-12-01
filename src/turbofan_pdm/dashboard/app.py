@@ -8,9 +8,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from plotly.subplots import make_subplots
 
 from turbofan_pdm.api.service import RISK_HORIZON_CYCLES, ModelRegistry
 from turbofan_pdm.dashboard import theme
@@ -18,6 +20,7 @@ from turbofan_pdm.dashboard.data import (
     AMBER_MAX_RUL,
     POLICY_LABELS,
     RED_MAX_RUL,
+    engine_sensors,
     engine_trend,
     fleet_overview,
     load_model_comparison,
@@ -32,6 +35,7 @@ RESULTS_MD = Path(os.environ.get("TURBOFAN_RESULTS_MD", "reports/results_p2.md")
 P3_MD = Path(os.environ.get("TURBOFAN_P3_MD", "reports/results_p3.md"))
 DRIFT_MD = Path(os.environ.get("TURBOFAN_DRIFT_MD", "reports/drift.md"))
 RUL_CAP = 125
+TABLE_ROW = 30  # px per fleet-table row; the table shows 15 rows, then scrolls
 STATUS_LABEL = {"red": "Critical", "amber": "Watch", "green": "Healthy"}
 METRICS = {
     "test_rmse": "Test RMSE (cycles)",
@@ -64,8 +68,32 @@ def cached_trend(subset: str, unit_id: int) -> pd.DataFrame:
     return engine_trend(get_registry().get(subset), RAW_DIR, subset, unit_id)
 
 
+@st.cache_data(show_spinner=False)
+def cached_sensors(subset: str, unit_id: int) -> pd.DataFrame:
+    return engine_sensors(RAW_DIR, subset, unit_id)
+
+
 def _html(markup: str) -> None:
     st.markdown(markup, unsafe_allow_html=True)
+
+
+def _section(title: str, note: str = "") -> None:
+    _html(theme.section_html(title, note))
+
+
+def _chart(fig: go.Figure, height: int, **layout) -> None:
+    # theme=None: Streamlit's own Plotly theme would override the Inter font and the palette.
+    st.plotly_chart(
+        theme.style_figure(fig, height).update_layout(**layout),
+        use_container_width=True,
+        theme=None,
+        config={"displayModeBar": False},
+    )
+
+
+def _segmented(label: str, options: list, key: str, **kw):
+    """Horizontal radio styled as a flat segmented control (see theme.CSS)."""
+    return st.radio(label, options, key=key, horizontal=True, label_visibility="collapsed", **kw)
 
 
 def _dot_label(status: str, text: str) -> str:
@@ -74,7 +102,7 @@ def _dot_label(status: str, text: str) -> str:
 
 def _threshold(fig: go.Figure, value: float, text: str, axis: str = "x") -> None:
     line = {"color": theme.FAINT, "dash": "dot", "width": 1}
-    kw = {"annotation_text": text, "annotation_font": {"size": 11, "color": theme.MUTED}}
+    kw = {"annotation_text": text, "annotation_font": {"size": 11, "color": theme.FAINT}}
     if axis == "x":
         fig.add_vline(x=value, line=line, annotation_position="top", **kw)
     else:
@@ -87,15 +115,9 @@ def tab_fleet(subset: str) -> None:
     fleet = fleet.assign(status=fleet["predicted_rul"].map(rul_status))
     n = {s: int((fleet["status"] == s).sum()) for s in STATUS_LABEL}
     _html(
-        f'<div class="jh-note">{subset} official test engines, last observed cycle. '
-        f"RUL model <b>{MODEL_LABEL.get(loaded.model_name, loaded.model_name)}</b> "
-        f"(best by cross-validation). {RISK_HORIZON_CYCLES}-cycle failure flag from "
-        f"<b>{fleet.attrs.get('risk_model')}</b>.</div>"
-    )
-    _html(
         theme.stats_html(
             [
-                ("Engines", str(len(fleet)), "", "in the test fleet"),
+                ("Engines", str(len(fleet)), "", f"{subset} test fleet, last observed cycle"),
                 (_dot_label("red", "Critical"), str(n["red"]), "", f"RUL ≤ {RED_MAX_RUL}"),
                 (
                     _dot_label("amber", "Watch"),
@@ -113,88 +135,108 @@ def tab_fleet(subset: str) -> None:
             ]
         )
     )
-    left, right = st.columns([7, 5], gap="large")
+    left, right = st.columns([7, 4], gap="large")
     with left:
-        st.markdown("#### Engines")
+        _section(
+            "Engines",
+            f"RUL model {MODEL_LABEL.get(loaded.model_name, loaded.model_name)} · "
+            f"risk model {fleet.attrs.get('risk_model', '').replace('_', ' ')}",
+        )
         options = {f"All {len(fleet)}": None} | {
             f"{label} {n[key]}": key for key, label in STATUS_LABEL.items()
         }
-        shown = st.radio(
-            "Status", list(options), horizontal=True, label_visibility="collapsed", key="status"
-        )
-        want = options.get(shown)
+        want = options[_segmented("Status", list(options), key="status")]
         view = fleet if want is None else fleet[fleet["status"] == want]
         table = pd.DataFrame(
             {
                 "Engine": view["unit_id"].astype(int),
                 "Status": ["●  " + STATUS_LABEL[s] for s in view["status"]],
                 "Cycle": view["cycle"].astype(int),
-                "Predicted RUL": view["predicted_rul"].round(1),
+                "Predicted RUL": view["predicted_rul"].round(0).astype(int),
                 "True RUL": view["true_rul"].round(0).astype(int),
                 "Abs. error": view["abs_error"].round(1),
-                "Failure risk": (view["risk_score"] * 100).round(0),
+                "Failure risk": view["risk_score"].astype(float),
             }
         )
         colors = {f"●  {v}": theme.STATUS_COLOR[k] for k, v in STATUS_LABEL.items()}
-        styled = table.style.format(
-            {"Predicted RUL": "{:.1f}", "Abs. error": "{:.1f}", "Failure risk": "{:.0f}%"}
-        ).map(lambda v: f"color: {colors.get(v, theme.TEXT)}", subset=["Status"])
+        styled = table.style.format({"Abs. error": "{:.1f}"}).map(
+            lambda v: f"color: {colors.get(v, theme.TEXT)}", subset=["Status"]
+        )
         st.dataframe(
             styled,
             hide_index=True,
             use_container_width=True,
-            height=470,
+            height=TABLE_ROW * 15 + TABLE_ROW + 3,
+            row_height=TABLE_ROW,
             column_config={
                 "Engine": st.column_config.NumberColumn(width="small"),
                 "Status": st.column_config.TextColumn(width="small"),
-                "Failure risk": st.column_config.NumberColumn(
-                    help=f"Classifier probability of failure within {RISK_HORIZON_CYCLES} cycles"
+                "Cycle": st.column_config.NumberColumn(width="small"),
+                "Predicted RUL": st.column_config.NumberColumn(format="%d cycles"),
+                "True RUL": st.column_config.NumberColumn(format="%d"),
+                "Failure risk": st.column_config.ProgressColumn(
+                    format="%.2f",
+                    min_value=0.0,
+                    max_value=1.0,
+                    help=f"Classifier probability of failure within {RISK_HORIZON_CYCLES} "
+                    "cycles. Engines past the horizon saturate near 1.00.",
                 ),
             },
         )
-        st.caption("Sorted by predicted RUL, most urgent first. Click a header to re-sort.")
+        st.caption("Most urgent first. Click a header to re-sort.")
     with right:
-        st.markdown("#### Predicted RUL distribution")
+        _section("Predicted RUL distribution", f"{len(fleet)} engines, 5-cycle bins")
+        rul = fleet["predicted_rul"].clip(lower=0, upper=RUL_CAP)
+        bins = (np.ceil(rul / 5).clip(lower=1) - 1).astype(int)  # (0,5], (5,10], …
+        counts = bins.value_counts().reindex(range(RUL_CAP // 5), fill_value=0)
+        lefts = counts.index.to_numpy() * 5
+        bands = [rul_status(x + 5) for x in lefts]
         fig = go.Figure(
-            go.Histogram(
-                x=fleet["predicted_rul"],
-                xbins={"start": 0, "end": RUL_CAP + 5, "size": 5},
-                marker={"color": "#C9CDD3", "line": {"color": theme.BG, "width": 1}},
-                hovertemplate="%{x} cycles<br>%{y} engines<extra></extra>",
+            go.Bar(
+                x=lefts + 2.5,
+                y=counts.to_numpy(),
+                width=5 * 0.92,
+                marker={"color": [theme.STATUS_FILL[b] for b in bands], "line": {"width": 0}},
+                customdata=np.stack([lefts, lefts + 5], axis=1),
+                hovertemplate="%{customdata[0]}–%{customdata[1]} cycles<br>%{y} engines"
+                "<extra></extra>",
             )
         )
-        _threshold(fig, RED_MAX_RUL, f"{RED_MAX_RUL}")
-        _threshold(fig, AMBER_MAX_RUL, f"{AMBER_MAX_RUL}")
-        fig.update_layout(xaxis_title="Predicted RUL (cycles)", yaxis_title="Engines")
-        st.plotly_chart(
-            theme.style_figure(fig, 470).update_layout(bargap=0.08), use_container_width=True
+        _threshold(fig, RED_MAX_RUL, f"Critical ≤ {RED_MAX_RUL}")
+        _threshold(fig, AMBER_MAX_RUL, f"Watch ≤ {AMBER_MAX_RUL}")
+        fig.update_layout(
+            xaxis_title="Predicted RUL (cycles)",
+            yaxis_title="Engines",
+            xaxis_range=[0, RUL_CAP],
+            showlegend=False,
         )
-        st.caption(
-            f"Dotted lines mark the Critical (≤ {RED_MAX_RUL}) and Watch (≤ {AMBER_MAX_RUL}) bands."
-        )
+        _chart(fig, TABLE_ROW * 16 + 46)
 
 
 def tab_engine(subset: str) -> None:
     fleet = cached_fleet(subset)
-    c, _ = st.columns([1, 5])
-    unit = c.selectbox("Engine", fleet["unit_id"].tolist(), key="engine_unit")
+    left, right = st.columns([1, 2.6], gap="large")
+    with left:
+        _section("Engine")
+        unit = st.selectbox(
+            "Engine", fleet["unit_id"].tolist(), key="engine_unit", label_visibility="collapsed"
+        )
     row = fleet[fleet["unit_id"] == unit].iloc[0]
     pred = float(row["predicted_rul"])
     status = rul_status(pred)
-    left, right = st.columns([1, 2.4], gap="large")
     with left:
         flag = "Yes" if row["at_risk"] else "No"
         _html(
-            f'<div class="jh-label" style="margin-top:24px">Predicted RUL · engine {int(unit)}'
-            f'</div><div class="jh-big">{pred:.1f}<small>cycles</small></div>'
-            f'<div class="jh-note" style="margin-top:8px;display:flex;align-items:center;gap:6px">'
+            f'<div class="jh-label" style="margin-top:12px">Predicted RUL</div>'
+            f'<div class="jh-big">{pred:.0f}<small>cycles</small></div>'
+            f'<div class="jh-note" style="margin-top:6px;display:flex;align-items:center;gap:6px">'
             f"{theme.dot_html(status)}{STATUS_LABEL[status]}</div>"
             + theme.bullet_html(pred, RED_MAX_RUL, AMBER_MAX_RUL, RUL_CAP)
             + '<table class="jh-kv">'
             f"<tr><td>True RUL (official)</td><td>{row['true_rul']:.0f} cycles</td></tr>"
             f"<tr><td>Absolute error</td><td>{row['abs_error']:.1f} cycles</td></tr>"
             f"<tr><td>Failure risk, {RISK_HORIZON_CYCLES} cycles</td>"
-            f"<td>{row['risk_score'] * 100:.0f}%</td></tr>"
+            f"<td>{row['risk_score']:.2f}</td></tr>"
             f"<tr><td>Flagged for maintenance</td><td>{flag}</td></tr>"
             f"<tr><td>Last observed cycle</td><td>{int(row['cycle'])}</td></tr></table>"
         )
@@ -208,7 +250,7 @@ def tab_engine(subset: str) -> None:
         go.Scatter(
             x=trend["cycle"],
             y=trend["true_rul"],
-            name="True RUL (capped at 125)",
+            name=f"True RUL (capped at {RUL_CAP})",
             line={"color": theme.FAINT, "dash": "dot", "width": 1.5},
             hovertemplate="%{y:.0f} cycles<extra>True RUL</extra>",
         )
@@ -222,13 +264,7 @@ def tab_engine(subset: str) -> None:
             hovertemplate="%{y:.1f} cycles<extra>Predicted</extra>",
         )
     )
-    fig.add_hline(
-        y=RED_MAX_RUL,
-        line={"color": theme.RED, "dash": "dash", "width": 1},
-        annotation_text=f"{RED_MAX_RUL}-cycle threshold",
-        annotation_position="top left",
-        annotation_font={"size": 11, "color": theme.RED},
-    )
+    _threshold(fig, RED_MAX_RUL, f"Critical ≤ {RED_MAX_RUL}", axis="y")
     fig.update_layout(
         xaxis_title="Cycle",
         yaxis_title="RUL (cycles)",
@@ -236,12 +272,38 @@ def tab_engine(subset: str) -> None:
         yaxis_range=[0, RUL_CAP + 5],
     )
     with right:
-        st.markdown("#### RUL over the observed life")
-        st.plotly_chart(theme.style_figure(fig, 400), use_container_width=True)
-        st.caption(
-            "True RUL is the official label counted back from the last observed cycle, "
-            f"capped at {RUL_CAP} like the training target."
+        _section(f"Engine {int(unit)}: RUL over the observed life")
+        _chart(fig, 372)
+    sensors = cached_sensors(subset, int(unit))
+    labels = list(dict.fromkeys(sensors["label"]))
+    _section(
+        "Most trending sensors",
+        "standardised within operating regime, 10-cycle rolling mean",
+    )
+    sfig = make_subplots(rows=1, cols=len(labels), subplot_titles=labels, horizontal_spacing=0.04)
+    for i, lab in enumerate(labels, start=1):
+        d = sensors[sensors["label"] == lab]
+        sfig.add_trace(
+            go.Scatter(
+                x=d["cycle"],
+                y=d["z"],
+                mode="lines",
+                line={"color": theme.TEXT, "width": 1.5},
+                showlegend=False,
+                hovertemplate=f"{lab}<br>cycle %{{x}}: %{{y:.2f}} σ<extra></extra>",
+            ),
+            row=1,
+            col=i,
         )
+    for i, ann in enumerate(sfig.layout.annotations):
+        ann.update(
+            x=sfig.layout[f"xaxis{i + 1 if i else ''}"].domain[0],
+            xanchor="left",
+            font={"size": 12, "color": theme.MUTED},
+        )
+    sfig.update_yaxes(nticks=4)
+    sfig.update_xaxes(nticks=5)
+    _chart(sfig, 190, margin={"l": 8, "r": 8, "t": 30, "b": 8})
 
 
 def tab_models() -> None:
@@ -249,9 +311,8 @@ def tab_models() -> None:
         st.warning(f"{RESULTS_MD} not found. Run `make evaluate` first.")
         return
     df = load_model_comparison(RESULTS_MD)
-    metric = st.radio(
-        "Metric", list(METRICS), format_func=METRICS.get, horizontal=True, key="metric"
-    )
+    _section("Model comparison", "lower is better · best per subset outlined and labelled")
+    metric = _segmented("Metric", list(METRICS), key="metric", format_func=METRICS.get)
     models = list(dict.fromkeys(df["model"]))
     labels = [MODEL_LABEL.get(m, m) for m in models]
     best = df.loc[df.groupby("subset")[metric].idxmin()].set_index("subset")["model"]
@@ -265,25 +326,27 @@ def tab_models() -> None:
                 x=labels,
                 y=d[metric],
                 name=subset,
-                marker_color=[theme.ACCENT if b else theme.SUBSET_COLOR[subset] for b in is_best],
+                marker={
+                    "color": theme.SUBSET_COLOR[subset],
+                    "line": {
+                        "color": [theme.TEXT if b else theme.SUBSET_COLOR[subset] for b in is_best],
+                        "width": [1.5 if b else 0 for b in is_best],
+                    },
+                },
                 text=[fmt.format(v) if b else "" for v, b in zip(d[metric], is_best, strict=True)],
                 textposition="outside",
-                textfont={"size": 10, "color": theme.ACCENT},
+                textfont={"family": theme.FONT, "size": 11, "color": theme.TEXT},
                 cliponaxis=False,
                 hovertemplate=f"{subset} · %{{x}}<br>{METRICS[metric]}: %{{y:,.2f}}<extra></extra>",
             )
         )
-    fig.update_layout(barmode="group", yaxis_title=METRICS[metric], bargroupgap=0.08)
+    fig.update_layout(barmode="group", yaxis_title=METRICS[metric], bargap=0.22, bargroupgap=0.06)
     if metric == "test_nasa_score":
         fig.update_yaxes(type="log")
-    st.markdown("#### Model comparison, lower is better")
-    st.plotly_chart(theme.style_figure(fig, 420), use_container_width=True)
+    _chart(fig, 400)
     winners = " · ".join(f"{s} <b>{MODEL_LABEL.get(m, m)}</b>" for s, m in best.items())
-    _html(
-        '<div class="jh-note">Grey shades are subsets FD001 (lightest) to FD004 (darkest); '
-        f"the blue bar is the best model of that subset. Best: {winners}.</div>"
-    )
-    st.markdown("#### All results")
+    _html(f'<div class="jh-note">Best by {METRICS[metric].split(" (")[0]}: {winners}.</div>')
+    _section("All results")
     show = df.assign(
         model=df["model"].map(lambda m: MODEL_LABEL.get(m, m)),
         cv_selected=df["cv_selected"].map({True: "Yes", False: ""}),
@@ -313,32 +376,30 @@ def tab_drift() -> None:
         st.warning(f"{DRIFT_MD} not found. Run `make drift` first.")
         return
     report = parse_drift(DRIFT_MD.read_text(encoding="utf-8"))
-    _html(
-        '<div class="jh-note">Two-sample Kolmogorov–Smirnov test per sensor, official train vs '
-        "test rows. Test engines stop before failure, so some shift is expected by "
-        "construction.</div>"
-    )
     stats = []
     for s, v in report.items():
         t = v["table"]
         stats.append((s, str(int(t["drifted"].sum())), f"/ {len(t)}", "features drifted"))
     _html(theme.stats_html(stats))
-    c, _ = st.columns([1, 5])
-    subset = c.selectbox("Subset", list(report), key="drift_subset")
+    _section(
+        "KS statistic per feature",
+        "two-sample Kolmogorov–Smirnov, official train vs test rows; test engines stop "
+        "before failure, so some shift is expected",
+    )
+    subset = _segmented("Subset", list(report), key="drift_subset")
     table = report[subset]["table"].sort_values("KS stat")
     fig = go.Figure(
         go.Bar(
             x=table["KS stat"],
             y=table["feature"],
             orientation="h",
-            marker_color=["#DDA15E" if d else "#D1D5DB" for d in table["drifted"]],
+            marker_color=[theme.STATUS_FILL["amber"] if d else "#D5DAE1" for d in table["drifted"]],
             hovertemplate="%{y}<br>KS statistic %{x:.3f}<extra></extra>",
         )
     )
     _threshold(fig, 0.1, "effect-size floor 0.1")
     fig.update_layout(xaxis_title="KS statistic", bargap=0.35)
-    st.markdown(f"#### {subset}: KS statistic per feature")
-    st.plotly_chart(theme.style_figure(fig, 560), use_container_width=True)
+    _chart(fig, 520)
     st.caption("Amber bars are drifted features (Bonferroni-corrected p and KS ≥ 0.1).")
     with st.expander("Full table"):
         st.dataframe(report[subset]["table"], use_container_width=True, hide_index=True)
@@ -351,6 +412,7 @@ def tab_cost() -> None:
         st.warning(f"Maintenance cost data unavailable: {exc}")
         return
     a = df.attrs["assumptions"]
+    _section("Cost per engine by maintenance policy", "assumed costs, simulated engines")
     _html(
         '<div class="jh-note"><b>All euro figures are assumptions</b>, not real costs '
         "(C-MAPSS contains no money): planned maintenance "
@@ -360,7 +422,7 @@ def tab_cost() -> None:
     )
     subsets = sorted(df["subset"].unique())
     fig = go.Figure()
-    colors = {"run_to_failure": "#D1D5DB", "fixed_best": "#6B7280", "model_driven": theme.ACCENT}
+    colors = {"run_to_failure": "#D5DAE1", "fixed_best": "#8C96A5", "model_driven": theme.ACCENT}
     for key, label in POLICY_LABELS.items():
         d = df[df["policy"] == key].set_index("subset").reindex(subsets)
         fig.add_trace(
@@ -371,7 +433,7 @@ def tab_cost() -> None:
                 marker_color=colors[key],
                 text=[f"€{v / 1000:,.0f}k" for v in d["eur_per_engine"]],
                 textposition="outside",
-                textfont={"size": 10, "color": theme.MUTED},
+                textfont={"family": theme.FONT, "size": 11, "color": theme.MUTED},
                 cliponaxis=False,
                 hovertemplate=f"{label} · %{{x}}<br>€%{{y:,.0f}} per engine (assumed)"
                 "<extra></extra>",
@@ -384,10 +446,9 @@ def tab_cost() -> None:
         yaxis_tickformat="~s",
         yaxis_range=[0, df["eur_per_engine"].max() * 1.12],
     )
-    st.markdown("#### Cost per engine by maintenance policy")
-    st.plotly_chart(theme.style_figure(fig, 400), use_container_width=True)
-    c, _ = st.columns([1, 5])
-    pick = c.selectbox("Subset", subsets, key="cost_subset")
+    _chart(fig, 360)
+    _section("Subset detail")
+    pick = _segmented("Subset", subsets, key="cost_subset")
     d = df[df["subset"] == pick].set_index("policy")
     rtf, model, fixed = (
         d.loc[k, "eur_per_engine"] for k in ("run_to_failure", "model_driven", "fixed_best")
@@ -403,14 +464,15 @@ def tab_cost() -> None:
         )
     )
     show = d.rename(index=POLICY_LABELS).reset_index().drop(columns="subset")
-    show["eur_per_engine"] = show["eur_per_engine"].map(lambda v: f"€{v:,.0f}")
     st.dataframe(
         show,
         use_container_width=True,
         hide_index=True,
         column_config={
             "policy": "Policy",
-            "eur_per_engine": st.column_config.TextColumn("Cost per engine (assumed)"),
+            "eur_per_engine": st.column_config.NumberColumn(
+                "Cost per engine (assumed)", format="euro"
+            ),
             "unplanned_rate": st.column_config.NumberColumn(
                 "Unplanned failure rate", format="%.2f"
             ),
@@ -432,18 +494,16 @@ def main() -> None:
     _html(theme.CSS)
     reg = get_registry()
     subsets = reg.available_subsets()
-    _html(theme.header_html(is_demo(reg.models_dir)))
     ready = bool(subsets) and RAW_DIR.exists()
     subset = None
-    if ready:
-        c0, c1, c2 = st.columns([0.7, 1.1, 7], vertical_alignment="center")
-        c0.markdown('<div class="jh-note">Fleet subset</div>', unsafe_allow_html=True)
-        subset = c1.selectbox("Fleet subset", subsets, key="subset", label_visibility="collapsed")
-        c2.markdown(
-            '<div class="jh-note">Applies to Fleet and Engine. FD001–FD004 differ in '
-            "operating conditions and fault modes.</div>",
-            unsafe_allow_html=True,
-        )
+    with st.container(key="appbar"):
+        brand, label, pick = st.columns([10, 1.2, 1.1], vertical_alignment="center")
+        brand.markdown(theme.brand_html(), unsafe_allow_html=True)
+        if ready:
+            label.markdown(theme.picker_label_html(is_demo(reg.models_dir)), unsafe_allow_html=True)
+            subset = pick.selectbox(
+                "Fleet subset", subsets, key="subset", label_visibility="collapsed"
+            )
     t_fleet, t_engine, t_models, t_drift, t_cost = st.tabs(
         ["Fleet", "Engine", "Models", "Drift", "Maintenance cost"]
     )
