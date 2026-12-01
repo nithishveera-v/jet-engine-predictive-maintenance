@@ -2,6 +2,8 @@
 
 Predictive maintenance for jet-engine fleets on the NASA C-MAPSS simulation data (`FD001`–`FD004`): remaining-useful-life (RUL) regression, survival analysis, a cost-tuned "fails within 30 cycles" classifier, fleet fault-count models, and a maintenance-policy simulation, served through a FastAPI endpoint and a Streamlit dashboard.
 
+**Live demo:** https://jet-engine-pdm.streamlit.app
+
 **Business result (simulated engines, assumed costs).** With assumed costs of EUR 20,000 for planned maintenance, EUR 250,000 for an unplanned in-service failure and EUR 150 per cycle of forfeited life, a classifier-driven removal policy costs **EUR 23,124 per engine** against EUR 250,000 for run-to-failure and EUR 35,301 for the best fixed service interval (engine-weighted over 709 training engines; theoretical oracle: EUR 20,150). In the sensitivity grid the model-driven policy beats run-to-failure in 25 of 25 cost scenarios and the best fixed interval in 20 of 25. The euro figures follow entirely from assumed costs and simulated data; see [Limitations](#limitations).
 
 Author: [nithishveera-v](https://github.com/nithishveera-v) · License: MIT · Python 3.11–3.13
@@ -114,7 +116,7 @@ The flag comes from the P3 classifier of that subset (best out-of-fold PR-AUC) a
 
 ## Live demo
 
-Try the dashboard in the browser: **https://<app-name>.streamlit.app** (placeholder until deployed). It serves the four official C-MAPSS test sets with the best model per subset (a GRU network) and the 30-cycle failure classifier, using the small bundle in `demo_artifacts/` (about 8 MB: models, feature pipelines, gzipped test trajectories, end-of-life RUL labels; no training data, no random forests). The data is simulated, not a real fleet.
+Try the dashboard in the browser: **https://jet-engine-pdm.streamlit.app**. It serves the four official C-MAPSS test sets with the best model per subset (a GRU network) and the 30-cycle failure classifier, using the small bundle in `demo_artifacts/` (about 8 MB: models, feature pipelines, gzipped test trajectories, end-of-life RUL labels; no training data, no random forests). The data is simulated, not a real fleet.
 
 Deploy your own copy on [Streamlit Community Cloud](https://share.streamlit.io) (free):
 
