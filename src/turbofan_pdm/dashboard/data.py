@@ -142,6 +142,23 @@ def rul_status(rul: float) -> str:
     return "green"
 
 
+RISK_CAP = 0.995
+
+
+def risk_label(p: float) -> str:
+    """Failure probability as a whole percentage, capped: '>99%' at or above 0.995."""
+    if p >= RISK_CAP:
+        return ">99%"
+    if 0 < p < 0.005:
+        return "<1%"
+    return f"{p * 100:.0f}%"
+
+
+def eur(value: float) -> str:
+    """Whole euros with thousands separators, e.g. €22,421."""
+    return f"€{value:,.0f}"
+
+
 def _policy_key(name: str) -> str | None:
     if name == "run_to_failure":
         return "run_to_failure"

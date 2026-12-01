@@ -88,3 +88,21 @@ def test_trending_sensors_picks_the_degrading_ones() -> None:
     assert out["sensor"].unique().tolist() == ["sensor_4"]
     assert len(out) == n and out["rho"].iloc[0] > 0.9
     assert sensor_label("sensor_4") == "T50 · Total temperature at LPT outlet"
+
+
+@pytest.mark.parametrize(
+    ("p", "label"),
+    [(1.0, ">99%"), (0.995, ">99%"), (0.9949, "99%"), (0.6, "60%"), (0.004, "<1%"), (0.0, "0%")],
+)
+def test_risk_label_caps_saturated_probabilities(p: float, label: str) -> None:
+    from turbofan_pdm.dashboard.data import risk_label
+
+    assert risk_label(p) == label
+
+
+def test_eur_whole_euros_with_separators() -> None:
+    from turbofan_pdm.dashboard.data import eur
+
+    assert eur(22421.0) == "€22,421"
+    assert eur(32946.5) == "€32,946"
+    assert eur(250000) == "€250,000"

@@ -1,32 +1,36 @@
 """Look and feel of the dashboard: palette, CSS, small HTML blocks and the Plotly layout.
 
-Light, quiet and dense: white page, near-black text, one deep-blue accent, hairline borders.
-Status colours (muted red / amber / green) appear only as small dots, markers and tints.
+Dark, quiet and dense, matching .streamlit/config.toml: #0E1117 page, #FAFAFA text,
+one blue accent (#4DA3FF), hairline #262B36 borders. Status colours (muted red / amber /
+green, tuned for a dark page) appear only as small dots, markers and tints.
 """
 
 from __future__ import annotations
 
 from html import escape
 
-BG = "#FFFFFF"
-SUBTLE = "#F7F7F5"
-ACTIVE = "#F3F4F6"
-TEXT = "#111827"
-MUTED = "#6B7280"
-FAINT = "#9CA3AF"
-BORDER = "#E5E7EB"
-GRID = "#F0F1F3"
-ACCENT = "#1F4FD8"
-RED = "#B42318"
-AMBER = "#B54708"
-GREEN = "#067647"
+BG = "#0E1117"
+SUBTLE = "#1A1F2B"
+ACTIVE = "#1A1F2B"
+TEXT = "#FAFAFA"
+MUTED = "#9CA3AF"
+FAINT = "#7D8594"
+BORDER = "#262B36"
+GRID = "#262B36"
+ACCENT = "#4DA3FF"
+RED = "#F07167"
+AMBER = "#E9A23B"
+GREEN = "#4FBF85"
 STATUS_COLOR = {"red": RED, "amber": AMBER, "green": GREEN}
-# Light tints for the bullet bar bands.
-STATUS_TINT = {"red": "#F3CFCA", "amber": "#F5DDBF", "green": "#CDE6D6"}
-# Muted mid tones for filled chart marks (histogram bars) coloured by status band.
-STATUS_FILL = {"red": "#E0A39C", "amber": "#E5BF8E", "green": "#A9CDB6"}
-# One hue family, light to dark, per C-MAPSS subset. "Best" is marked by outline + label.
-SUBSET_COLOR = {"FD001": "#C5D3F6", "FD002": "#8EA8EC", "FD003": "#5277DB", "FD004": "#253F8F"}
+# Dark tints for the bullet bar bands.
+STATUS_TINT = {"red": "#5C2B2E", "amber": "#5C4220", "green": "#1F4A35"}
+# Mid tones for filled chart marks (histogram bars) coloured by status band.
+STATUS_FILL = {"red": "#C4554D", "amber": "#C08533", "green": "#3F936A"}
+# Neutral fill for "not highlighted" bars on the dark page.
+NEUTRAL_FILL = "#5A6273"
+NEUTRAL_MID = "#8B93A1"
+# One hue family, dim to bright, per C-MAPSS subset; #4DA3FF is the strongest.
+SUBSET_COLOR = {"FD001": "#40659A", "FD002": "#4A7BBA", "FD003": "#4B8FDA", "FD004": "#4DA3FF"}
 FONT = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
 TICK = {"family": FONT, "size": 12, "color": MUTED}
 
@@ -35,8 +39,8 @@ SUBTITLE = "Remaining useful life and failure risk for a turbofan fleet"
 
 # Original line icon: a turbofan seen from the side (nacelle, fan blades, core, exhaust).
 ICON = (
-    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-    'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<svg width="28" height="22" viewBox="2 3.5 21.5 17" fill="none" stroke="currentColor" '
+    'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     '<ellipse cx="5.5" cy="12" rx="2.5" ry="7"/>'
     '<path d="M5.5 5H15l5 4.5v5L15 19H5.5M10 8.5v7M20 12h2.5"/></svg>'
 )
@@ -57,7 +61,7 @@ header[data-testid="stHeader"], [data-testid="stHeaderActionElements"] {{ displa
 .st-key-appbar {{ border-bottom: 1px solid {BORDER}; padding: 14px 0 12px; margin-bottom: 0; }}
 .st-key-appbar [data-testid="stHorizontalBlock"] {{ align-items: center; }}
 .jh-brand {{ display: flex; align-items: center; gap: 10px; color: {TEXT}; white-space: nowrap; }}
-.jh-brand svg {{ flex: none; }}
+.jh-brand svg {{ flex: none; width: 28px; height: 22px; position: relative; top: 1px; }}
 .jh-title {{ font-size: 18px; font-weight: 600; letter-spacing: -0.015em; }}
 .jh-sub {{ font-size: 13px; color: {MUTED}; margin-left: 6px; }}
 .jh-pick {{ display: flex; justify-content: flex-end; align-items: center; gap: 8px;
@@ -122,11 +126,11 @@ header[data-testid="stHeader"], [data-testid="stHeaderActionElements"] {{ displa
 
 [data-testid="stWidgetLabel"] p {{ font-size: 12px; color: {MUTED}; }}
 [data-baseweb="select"] > div {{ border-radius: 6px; border-color: {BORDER};
-  background: {BG}; min-height: 34px; font-size: 13px; }}
+  background: {SUBTLE}; min-height: 34px; font-size: 13px; color: {TEXT}; }}
 [data-testid="stDataFrame"] {{ border: 1px solid {BORDER}; border-radius: 6px; }}
 [data-testid="stExpander"] details {{ border-color: {BORDER}; border-radius: 6px; }}
 
-/* Segmented control: horizontal radio, flat, hairline, active = dark text on light grey */
+/* Segmented control: horizontal radio, flat, hairline, active = light text on #1A1F2B */
 .stRadio [role="radiogroup"] {{ gap: 0 !important; flex-wrap: nowrap; }}
 .stRadio [role="radiogroup"] > label {{ margin: 0 0 0 -1px !important; padding: 0 12px;
   height: 30px; align-items: center; background: {BG}; border: 1px solid {BORDER};
@@ -200,11 +204,11 @@ def bullet_html(value: float, red_max: float, amber_max: float, top: float) -> s
 
 
 def style_figure(fig, height: int = 360):
-    """Shared Plotly layout: white, light gridlines, no chart borders, Inter everywhere."""
+    """Shared Plotly layout: transparent on the dark page, #262B36 gridlines, Inter."""
     fig.update_layout(
         height=height,
-        paper_bgcolor=BG,
-        plot_bgcolor=BG,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         font={"color": TEXT, "family": FONT, "size": 12},
         margin={"l": 8, "r": 8, "t": 28, "b": 8},
         legend={
@@ -218,7 +222,7 @@ def style_figure(fig, height: int = 360):
             "itemdoubleclick": False,
         },
         hoverlabel={
-            "bgcolor": BG,
+            "bgcolor": SUBTLE,
             "bordercolor": BORDER,
             "font": {"color": TEXT, "family": FONT, "size": 12},
         },

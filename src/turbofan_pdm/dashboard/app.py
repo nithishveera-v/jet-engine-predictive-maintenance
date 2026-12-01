@@ -22,10 +22,12 @@ from turbofan_pdm.dashboard.data import (
     RED_MAX_RUL,
     engine_sensors,
     engine_trend,
+    eur,
     fleet_overview,
     load_model_comparison,
     load_policy_costs,
     parse_drift,
+    risk_label,
     rul_status,
 )
 from turbofan_pdm.demo import demo_dir, is_demo, resolve_raw_dir
@@ -155,7 +157,8 @@ def tab_fleet(subset: str) -> None:
                 "Predicted RUL": view["predicted_rul"].round(0).astype(int),
                 "True RUL": view["true_rul"].round(0).astype(int),
                 "Abs. error": view["abs_error"].round(1),
-                "Failure risk": view["risk_score"].astype(float),
+                "Failure risk": [risk_label(p) for p in view["risk_score"]],
+                "Risk bar": view["risk_score"].astype(float),
             }
         )
         colors = {f"●  {v}": theme.STATUS_COLOR[k] for k, v in STATUS_LABEL.items()}
@@ -174,16 +177,26 @@ def tab_fleet(subset: str) -> None:
                 "Cycle": st.column_config.NumberColumn(width="small"),
                 "Predicted RUL": st.column_config.NumberColumn(format="%d cycles"),
                 "True RUL": st.column_config.NumberColumn(format="%d"),
-                "Failure risk": st.column_config.ProgressColumn(
-                    format="%.2f",
+                "Failure risk": st.column_config.TextColumn(
+                    width="small",
+                    help=f"Classifier probability of failure within {RISK_HORIZON_CYCLES} "
+                    "cycles, as a percentage. Values of 99.5% and above show as >99%.",
+                ),
+                "Risk bar": st.column_config.ProgressColumn(
+                    "",
+                    format=" ",
                     min_value=0.0,
                     max_value=1.0,
-                    help=f"Classifier probability of failure within {RISK_HORIZON_CYCLES} "
-                    "cycles. Engines past the horizon saturate near 1.00.",
+                    width="small",
                 ),
             },
         )
-        st.caption("Most urgent first. Click a header to re-sort.")
+        _html(
+            f'<div class="jh-note" style="font-size:12px">The {RISK_HORIZON_CYCLES}-cycle '
+            "failure classifier is near-certain (>99%) for engines already inside the critical "
+            "band, so risk separates engines best in the watch band. Most urgent first; click "
+            "a header to re-sort.</div>"
+        )
     with right:
         _section("Predicted RUL distribution", f"{len(fleet)} engines, 5-cycle bins")
         rul = fleet["predicted_rul"].clip(lower=0, upper=RUL_CAP)
@@ -236,7 +249,7 @@ def tab_engine(subset: str) -> None:
             f"<tr><td>True RUL (official)</td><td>{row['true_rul']:.0f} cycles</td></tr>"
             f"<tr><td>Absolute error</td><td>{row['abs_error']:.1f} cycles</td></tr>"
             f"<tr><td>Failure risk, {RISK_HORIZON_CYCLES} cycles</td>"
-            f"<td>{row['risk_score']:.2f}</td></tr>"
+            f"<td>{risk_label(float(row['risk_score']))}</td></tr>"
             f"<tr><td>Flagged for maintenance</td><td>{flag}</td></tr>"
             f"<tr><td>Last observed cycle</td><td>{int(row['cycle'])}</td></tr></table>"
         )
@@ -341,6 +354,7 @@ def tab_models() -> None:
             )
         )
     fig.update_layout(barmode="group", yaxis_title=METRICS[metric], bargap=0.22, bargroupgap=0.06)
+    fig.update_xaxes(showgrid=False)
     if metric == "test_nasa_score":
         fig.update_yaxes(type="log")
     _chart(fig, 400)
@@ -393,12 +407,15 @@ def tab_drift() -> None:
             x=table["KS stat"],
             y=table["feature"],
             orientation="h",
-            marker_color=[theme.STATUS_FILL["amber"] if d else "#D5DAE1" for d in table["drifted"]],
+            marker_color=[
+                theme.STATUS_FILL["amber"] if d else theme.NEUTRAL_FILL for d in table["drifted"]
+            ],
             hovertemplate="%{y}<br>KS statistic %{x:.3f}<extra></extra>",
         )
     )
     _threshold(fig, 0.1, "effect-size floor 0.1")
     fig.update_layout(xaxis_title="KS statistic", bargap=0.35)
+    fig.update_yaxes(showgrid=False)
     _chart(fig, 520)
     st.caption("Amber bars are drifted features (Bonferroni-corrected p and KS ≥ 0.1).")
     with st.expander("Full table"):
@@ -416,13 +433,17 @@ def tab_cost() -> None:
     _html(
         '<div class="jh-note"><b>All euro figures are assumptions</b>, not real costs '
         "(C-MAPSS contains no money): planned maintenance "
-        f"€{a['planned_maintenance_eur']:,}, unplanned in-service failure "
-        f"€{a['unplanned_failure_eur']:,}, forfeited life €{a['lost_life_eur_per_cycle']:,} "
+        f"{eur(a['planned_maintenance_eur'])}, unplanned in-service failure "
+        f"{eur(a['unplanned_failure_eur'])}, forfeited life {eur(a['lost_life_eur_per_cycle'])} "
         "per cycle. Policies are simulated on training engines with out-of-fold scores.</div>"
     )
     subsets = sorted(df["subset"].unique())
     fig = go.Figure()
-    colors = {"run_to_failure": "#D5DAE1", "fixed_best": "#8C96A5", "model_driven": theme.ACCENT}
+    colors = {
+        "run_to_failure": theme.NEUTRAL_FILL,
+        "fixed_best": theme.NEUTRAL_MID,
+        "model_driven": theme.ACCENT,
+    }
     for key, label in POLICY_LABELS.items():
         d = df[df["policy"] == key].set_index("subset").reindex(subsets)
         fig.add_trace(
@@ -431,7 +452,7 @@ def tab_cost() -> None:
                 y=d["eur_per_engine"],
                 name=label,
                 marker_color=colors[key],
-                text=[f"€{v / 1000:,.0f}k" for v in d["eur_per_engine"]],
+                text=[eur(v) for v in d["eur_per_engine"]],
                 textposition="outside",
                 textfont={"family": theme.FONT, "size": 11, "color": theme.MUTED},
                 cliponaxis=False,
@@ -443,9 +464,10 @@ def tab_cost() -> None:
         barmode="group",
         yaxis_title="Assumed cost per engine (€)",
         yaxis_tickprefix="€",
-        yaxis_tickformat="~s",
+        yaxis_tickformat=",.0f",
         yaxis_range=[0, df["eur_per_engine"].max() * 1.12],
     )
+    fig.update_xaxes(showgrid=False)
     _chart(fig, 360)
     _section("Subset detail")
     pick = _segmented("Subset", subsets, key="cost_subset")
@@ -456,23 +478,22 @@ def tab_cost() -> None:
     _html(
         theme.stats_html(
             [
-                ("Model-driven", f"€{model:,.0f}", "", "per engine, assumed"),
-                ("Best fixed interval", f"€{fixed:,.0f}", "", "per engine, assumed"),
-                ("Run-to-failure", f"€{rtf:,.0f}", "", "per engine, assumed"),
-                ("Saving vs fixed interval", f"€{fixed - model:,.0f}", "", "per engine, assumed"),
+                ("Model-driven", eur(model), "", "per engine, assumed"),
+                ("Best fixed interval", eur(fixed), "", "per engine, assumed"),
+                ("Run-to-failure", eur(rtf), "", "per engine, assumed"),
+                ("Saving vs fixed interval", eur(fixed - model), "", "per engine, assumed"),
             ]
         )
     )
     show = d.rename(index=POLICY_LABELS).reset_index().drop(columns="subset")
+    show["eur_per_engine"] = show["eur_per_engine"].map(eur)
     st.dataframe(
         show,
         use_container_width=True,
         hide_index=True,
         column_config={
             "policy": "Policy",
-            "eur_per_engine": st.column_config.NumberColumn(
-                "Cost per engine (assumed)", format="euro"
-            ),
+            "eur_per_engine": st.column_config.TextColumn("Cost per engine (assumed)"),
             "unplanned_rate": st.column_config.NumberColumn(
                 "Unplanned failure rate", format="%.2f"
             ),
