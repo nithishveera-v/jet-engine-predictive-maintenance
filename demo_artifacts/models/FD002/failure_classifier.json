@@ -1,0 +1,6 @@
+{
+  "subset": "FD002",
+  "model_name": "logistic_regression",
+  "horizon_cycles": 30,
+  "threshold": 0.05961101895831877
+}

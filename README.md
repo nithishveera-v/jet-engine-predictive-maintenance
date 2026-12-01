@@ -92,7 +92,7 @@ make evaluate    # P2: official test evaluation -> reports/results_p2.md
 make p3          # P3: survival, classifier, counts, policy -> reports/results_p3.md
                  #     also writes models/<subset>/failure_classifier.joblib for serving
 make serve       # FastAPI on :8000 (/health, /predict, docs at /docs)
-make dashboard   # Streamlit on :8501
+make dashboard   # Streamlit on :8501 (falls back to demo_artifacts/ without models/)
 make test lint   # pytest and ruff
 ```
 
@@ -112,11 +112,26 @@ Also: `make eda` (EDA notebook and report), `make drift` (KS drift report), `mak
 
 The flag comes from the P3 classifier of that subset (best out-of-fold PR-AUC) at its cost-optimal threshold; `model` names the classifier and `score` is its raw score. If `make p3` has not been run, `source` is `rul_threshold_fallback` (flag = predicted RUL ≤ 30) and `model` is `rul_threshold`. Fewer than 30 cycles of history returns a `warning`. The dashboard uses the same flag. Models are read from `TURBOFAN_MODELS_DIR` (default `models/`).
 
+## Live demo
+
+Try the dashboard in the browser: **https://<app-name>.streamlit.app** (placeholder until deployed). It serves the four official C-MAPSS test sets with the best model per subset (a GRU network) and the 30-cycle failure classifier, using the small bundle in `demo_artifacts/` (about 8 MB: models, feature pipelines, gzipped test trajectories, end-of-life RUL labels; no training data, no random forests). The data is simulated, not a real fleet.
+
+Deploy your own copy on [Streamlit Community Cloud](https://share.streamlit.io) (free):
+
+1. Fork or use this repository on your GitHub account and make sure `demo_artifacts/` is committed.
+2. Go to <https://share.streamlit.io>, sign in with GitHub and click **Create app** (**New app**).
+3. Choose **Deploy a public app from GitHub**, then set Repository to `<your-user>/jet-engine-predictive-maintenance`, Branch to `main` and Main file path to `streamlit_app.py`.
+4. Under **Advanced settings** pick Python 3.12, then click **Deploy**. The first build installs `requirements.txt` (CPU-only PyTorch) and takes a few minutes.
+5. Optionally set a custom subdomain, then paste the final URL over the placeholder above.
+
+How it works: `streamlit_app.py` runs the dashboard in `src/turbofan_pdm/dashboard/app.py`. When `models/` has no trained bundles (a fresh clone), the dashboard falls back to `demo_artifacts/` automatically. Overrides: `TURBOFAN_MODELS_DIR`, `TURBOFAN_RAW_DIR`, `TURBOFAN_DEMO_DIR`, and `TURBOFAN_FORCE_DEMO=1` to use the demo bundle even when `models/` exists. One model bundle is held in memory at a time. Run it locally with `streamlit run streamlit_app.py`; rebuild the bundle after retraining with `python scripts/build_demo_artifacts.py`.
+
 ## Repository layout
 
 ```text
 configs/default.yaml            all hyperparameters, costs (assumed) and paths
-scripts/                        download_data, run_eda, train_rul, evaluate_rul, run_p3, drift_report
+scripts/                        download_data, run_eda, train_rul, evaluate_rul, run_p3, drift_report,
+                                build_demo_artifacts
 src/turbofan_pdm/
   data/                         loader, Pandera validation
   features/                     regime clustering/normalisation, leakage-free pipeline
@@ -127,6 +142,8 @@ src/turbofan_pdm/
   monitoring/                   KS drift
   api/ dashboard/               FastAPI service, Streamlit app
 tests/                          pytest suite (synthetic data; no download needed)
+demo_artifacts/                 small model + test-data bundle for the hosted dashboard
+streamlit_app.py, requirements.txt, .streamlit/   Streamlit Community Cloud entry point and config
 reports/                        eda.md, results_p2.md, results_p3.md, drift.md, figures/
 docs/                           model_card.md, eu_ai_act.md
 notebooks/01_eda.ipynb          executed EDA notebook

@@ -56,8 +56,15 @@ SUBSET_METADATA: dict[str, SubsetInfo] = {
 }
 
 
+def _resolve_raw_file(file_path: Path) -> Path:
+    """Return ``file_path`` or its gzip twin (``<name>.gz``, used by the bundled demo data)."""
+    gz = file_path.with_name(file_path.name + ".gz")
+    return gz if not file_path.exists() and gz.exists() else file_path
+
+
 def _read_cmapss_table(file_path: Path) -> pd.DataFrame:
-    """Read a whitespace-delimited C-MAPSS trajectory file (26 columns)."""
+    """Read a whitespace-delimited C-MAPSS trajectory file (26 columns, optionally gzipped)."""
+    file_path = _resolve_raw_file(file_path)
     if not file_path.exists():
         raise FileNotFoundError(f"C-MAPSS data file not found: {file_path}")
 
@@ -75,6 +82,7 @@ def _read_cmapss_table(file_path: Path) -> pd.DataFrame:
 
 def _read_rul_vector(file_path: Path) -> pd.Series:
     """Read ground-truth end-of-trajectory RUL values for test units."""
+    file_path = _resolve_raw_file(file_path)
     if not file_path.exists():
         raise FileNotFoundError(f"C-MAPSS RUL file not found: {file_path}")
 
@@ -149,6 +157,19 @@ def load_subset(
 
     train_df = add_piecewise_rul(train_raw, rul_cap=rul_cap)
     return train_df, test_raw, rul_series
+
+
+def load_test_subset(raw_dir: str | Path, subset: str) -> tuple[pd.DataFrame, pd.Series]:
+    """Load only the official test trajectories and their end-of-sequence RUL (no train file)."""
+    if subset not in SUBSET_METADATA:
+        raise ValueError(
+            f"Unknown C-MAPSS subset '{subset}'. Expected one of {list(SUBSET_METADATA)}."
+        )
+    base = Path(raw_dir)
+    return (
+        _read_cmapss_table(base / f"test_{subset}.txt"),
+        _read_rul_vector(base / f"RUL_{subset}.txt"),
+    )
 
 
 def load_all_subsets(
