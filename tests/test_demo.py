@@ -104,11 +104,9 @@ def test_streamlit_entry_point_runs_in_demo_mode(monkeypatch: pytest.MonkeyPatch
     monkeypatch.chdir(REPO_ROOT)
     at = AppTest.from_file(str(REPO_ROOT / "streamlit_app.py"), default_timeout=120).run()
     assert not at.exception
-    assert any("Jet Engine Health Monitor" in m.value for m in at.markdown)
-    assert any("Live demo" in m.value for m in at.markdown)
-    assert [t.label for t in at.tabs] == ["Fleet", "Engine", "Models", "Drift", "Maintenance cost"]
-    assert not at.error
-    for subset in ("FD002", "FD003", "FD004"):
-        at.selectbox(key="subset").set_value(subset).run()
-        assert not at.exception, subset
-        assert not at.error, subset
+    assert any("Live demo" in i.value for i in at.info)
+    assert len(at.metric) == 4
+    for page in ("Engine RUL trend", "Model comparison", "Drift"):
+        at.sidebar.radio[0].set_value(page).run()
+        assert not at.exception, page
+        assert not at.error, page

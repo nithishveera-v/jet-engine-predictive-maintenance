@@ -21,7 +21,7 @@ flowchart LR
     D --> H[models/ bundles<br/>gitignored]
     E --> H
     H --> I[FastAPI /predict<br/>RUL + risk flag + model name]
-    H --> J[Streamlit dashboard<br/>fleet, engine, models, drift, cost]
+    H --> J[Streamlit dashboard<br/>fleet, engine trend, models, drift]
     B --> K[Drift report<br/>KS test train vs test]
     D --> L[(MLflow ./mlruns)]
     E --> L
@@ -115,13 +115,6 @@ Also: `make eda` (EDA notebook and report), `make drift` (KS drift report), `mak
 The flag comes from the P3 classifier of that subset (best out-of-fold PR-AUC) at its cost-optimal threshold; `model` names the classifier and `score` is its raw score. If `make p3` has not been run, `source` is `rul_threshold_fallback` (flag = predicted RUL ≤ 30) and `model` is `rul_threshold`. Fewer than 30 cycles of history returns a `warning`. The dashboard uses the same flag. Models are read from `TURBOFAN_MODELS_DIR` (default `models/`).
 
 ## Live demo
-
-The dashboard is the **Jet Engine Health Monitor**: a dark-navy/amber UI with top tabs (Fleet, Engine, Models, Drift, Maintenance cost), status-coloured KPI cards (red RUL ≤ 30, amber 31-60, green > 60), a per-engine RUL gauge and trend, grouped model-comparison bars with the best model per subset marked, and the P3 maintenance-policy cost per engine (euro figures are labelled as assumptions; the bundled `demo_artifacts/p3_policy.json` is written by `scripts/build_demo_artifacts.py`).
-
-![Fleet tab](docs/figures/dashboard_fleet.png)
-![Engine tab](docs/figures/dashboard_engine.png)
-![Models tab](docs/figures/dashboard_models.png)
-![Maintenance cost tab](docs/figures/dashboard_cost.png)
 
 Try the dashboard in the browser: **https://jet-engine-pdm.streamlit.app**. It serves the four official C-MAPSS test sets with the best model per subset (a GRU network) and the 30-cycle failure classifier, using the small bundle in `demo_artifacts/` (about 8 MB: models, feature pipelines, gzipped test trajectories, end-of-life RUL labels; no training data, no random forests). The data is simulated, not a real fleet.
 
