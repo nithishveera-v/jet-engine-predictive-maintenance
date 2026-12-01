@@ -161,7 +161,8 @@ html, body, [class*="st-"], .stMarkdown, button, input, select, textarea {{
 /* Icons are ligature fonts: the rule above must not reach them or they print their name. */
 [data-testid="stIconMaterial"], [data-testid="stIconMaterial"] *, .material-symbols-rounded,
 .material-symbols-outlined, [class*="material-symbols"], [class*="material-icons"] {{
-  font-family: "Material Symbols Rounded", "Material Symbols Outlined", "Material Icons" !important; }}
+  font-family: "Material Symbols Rounded", "Material Symbols Outlined",
+    "Material Icons" !important; }}
 /* Keep Streamlit's header for its menu (three dots -> Settings -> theme); hide the rest. */
 footer, [data-testid="stDecoration"], [data-testid="stAppDeployButton"],
 [data-testid="stStatusWidget"], [data-testid="stHeaderActionElements"],
