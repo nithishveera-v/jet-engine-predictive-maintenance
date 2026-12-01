@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from turbofan_pdm.classification.bundle import ClassifierBundle, load_classifier_bundle
 from turbofan_pdm.data.loader import SUBSET_METADATA
 from turbofan_pdm.features.pipeline import RULFeaturePipeline
 from turbofan_pdm.models.trainer import load_trained_bundle
@@ -40,6 +41,7 @@ class LoadedModel:
     cv_rmse: float | None
     pipeline: RULFeaturePipeline
     model: Any
+    classifier: ClassifierBundle | None = None
 
     @property
     def is_sequence_model(self) -> bool:
@@ -88,9 +90,37 @@ class ModelRegistry:
             meta = self._best_meta(subset)
             name = str(meta["best_model_name"])
             pipeline, model = load_trained_bundle(self.models_dir, subset, name, device=self.device)
-            loaded = LoadedModel(subset, name, meta.get("cv_rmse"), pipeline, model)
+            clf = load_classifier_bundle(self.models_dir, subset)
+            loaded = LoadedModel(subset, name, meta.get("cv_rmse"), pipeline, model, clf)
             self._cache[subset] = loaded
             return loaded
+
+
+RISK_SOURCE_CLASSIFIER = "p3_classifier"
+RISK_SOURCE_FALLBACK = "rul_threshold_fallback"
+
+
+@dataclass
+class RiskResult:
+    at_risk: bool
+    source: str
+    model: str
+    score: float | None
+
+
+def assess_risk(loaded: LoadedModel, df: pd.DataFrame, predicted_rul: float) -> RiskResult:
+    """30-cycle failure flag for one engine.
+
+    Uses the P3 classifier with its cost-optimal threshold when a bundle exists for the subset;
+    otherwise falls back to ``predicted_rul <= 30`` and says so in ``source``.
+    """
+    clf = loaded.classifier
+    if clf is None:
+        return RiskResult(
+            predicted_rul <= RISK_HORIZON_CYCLES, RISK_SOURCE_FALLBACK, "rul_threshold", None
+        )
+    score = clf.score_last_cycle(df)
+    return RiskResult(clf.flag(score), RISK_SOURCE_CLASSIFIER, clf.model_name, round(score, 4))
 
 
 def predict_trajectory(loaded: LoadedModel, df: pd.DataFrame) -> pd.DataFrame:

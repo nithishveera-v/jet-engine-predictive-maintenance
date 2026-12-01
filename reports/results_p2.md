@@ -53,12 +53,12 @@ Evaluated strictly on the **last observed cycle** of every engine in the officia
 
 ## 2. Published Literature Comparison (`FD001`)
 
-Figures below are quoted from the cited papers as recalled by the authors of this report; they were **not re-verified against the PDFs** (no web access during the run). Protocols (RUL cap, window, preprocessing) differ between papers, so treat them as context, not a like-for-like benchmark. Our GRU is a single run with a single seed.
+**Reported in literature, not verified here.** Figures below were written down from memory of the cited papers and were **not checked against the PDFs**; they may be wrong. Protocols (RUL cap, window, preprocessing) differ between papers, so treat them as context, not a like-for-like benchmark. Our GRU is a single run with a single seed.
 
-| source | rmse_fd001 | nasa_fd001 |
-| --- | --- | --- |
-| Zheng et al. (2017), IEEE ICPHM — Deep LSTM (RUL cap 130) | 16.14 | 338.0 |
-| Li et al. (2018), Reliab. Eng. Syst. Saf. — Deep CNN (RUL cap 125) | 12.61 | 273.7 |
+| source | rmse_fd001 | nasa_fd001 | status |
+| --- | --- | --- | --- |
+| Zheng et al. (2017), IEEE ICPHM — Deep LSTM (RUL cap 130) | 16.14 | 338.0 | reported in literature, not verified here |
+| Li et al. (2018), Reliab. Eng. Syst. Saf. — Deep CNN (RUL cap 125) | 12.61 | 273.7 | reported in literature, not verified here |
 
 ## 3. Diagnostic Plots
 

@@ -71,8 +71,17 @@ class PredictRequest(BaseModel):
 class RiskFlag(BaseModel):
     horizon_cycles: int
     at_risk: bool
-    source: Literal["rul_threshold_placeholder"] = Field(
-        description="P3 classifier is not wired in yet: flag is predicted RUL <= horizon."
+    source: Literal["p3_classifier", "rul_threshold_fallback"] = Field(
+        description=(
+            "p3_classifier: flag from the P3 'fails within 30 cycles' classifier at its "
+            "cost-optimal threshold. rul_threshold_fallback: no classifier bundle for this "
+            "subset, flag is predicted RUL <= horizon."
+        )
+    )
+    model: str = Field(description="Model that produced the flag (classifier name or fallback).")
+    score: float | None = Field(
+        default=None,
+        description="Raw classifier score (probability for logistic regression / forest).",
     )
 
 

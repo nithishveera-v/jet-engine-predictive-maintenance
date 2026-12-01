@@ -18,6 +18,7 @@ from turbofan_pdm.api.service import (
     SEQUENCE_LENGTH,
     ModelNotAvailableError,
     ModelRegistry,
+    assess_risk,
     predict_last_cycle,
 )
 
@@ -56,6 +57,7 @@ def create_app(models_dir: str | Path | None = None) -> FastAPI:
         df = df.sort_values("cycle").reset_index(drop=True)
         last = predict_last_cycle(loaded, df).iloc[0]
         rul = float(last["predicted_rul"])
+        risk = assess_risk(loaded, df, rul)
         return PredictResponse(
             subset=req.subset,
             unit_id=req.unit_id,
@@ -65,8 +67,10 @@ def create_app(models_dir: str | Path | None = None) -> FastAPI:
             rul_cycles=round(rul, 2),
             risk_30_cycles=RiskFlag(
                 horizon_cycles=RISK_HORIZON_CYCLES,
-                at_risk=rul <= RISK_HORIZON_CYCLES,
-                source="rul_threshold_placeholder",
+                at_risk=risk.at_risk,
+                source=risk.source,  # type: ignore[arg-type]
+                model=risk.model,
+                score=risk.score,
             ),
             warning=SHORT_HISTORY_WARNING if len(df) < SEQUENCE_LENGTH else None,
         )

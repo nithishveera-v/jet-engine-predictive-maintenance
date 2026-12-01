@@ -7,8 +7,8 @@ from pathlib import Path
 import pandas as pd
 
 from turbofan_pdm.api.service import (
-    RISK_HORIZON_CYCLES,
     LoadedModel,
+    assess_risk,
     predict_last_cycle,
     predict_trajectory,
 )
@@ -55,7 +55,14 @@ def fleet_overview(loaded: LoadedModel, raw_dir: str | Path, subset: str) -> pd.
     )
     out = last.merge(truth, on="unit_id", how="left")
     out["abs_error"] = (out["predicted_rul"] - out["true_rul"]).abs()
-    out["at_risk"] = out["predicted_rul"] <= RISK_HORIZON_CYCLES
+    flags = [
+        assess_risk(loaded, test_df[test_df["unit_id"] == r.unit_id], float(r.predicted_rul))
+        for r in out.itertuples()
+    ]
+    out["at_risk"] = [f.at_risk for f in flags]
+    out["risk_score"] = [f.score for f in flags]
+    out.attrs["risk_model"] = flags[0].model if flags else "none"
+    out.attrs["risk_source"] = flags[0].source if flags else "none"
     return out.sort_values("predicted_rul").reset_index(drop=True)
 
 

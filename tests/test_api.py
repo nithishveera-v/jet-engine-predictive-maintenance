@@ -49,9 +49,25 @@ def test_predict_returns_rul_and_risk_flag(client: TestClient, subset: str, mode
     assert body["rul_cycles"] >= 0.0
     risk = body["risk_30_cycles"]
     assert risk["horizon_cycles"] == 30
-    assert risk["source"] == "rul_threshold_placeholder"
-    assert risk["at_risk"] == (body["rul_cycles"] <= 30)
+    if subset == "FD001":  # has a P3 classifier bundle
+        assert risk["source"] == "p3_classifier"
+        assert risk["model"] == "logistic_regression"
+        assert 0.0 <= risk["score"] <= 1.0
+        assert risk["at_risk"] == (risk["score"] >= 0.3)
+    else:  # no bundle: documented RUL-threshold fallback
+        assert risk["source"] == "rul_threshold_fallback"
+        assert risk["model"] == "rul_threshold"
+        assert risk["score"] is None
+        assert risk["at_risk"] == (body["rul_cycles"] <= 30)
     assert body["warning"] is None
+
+
+def test_risk_flag_follows_classifier_not_rul_rule(client: TestClient) -> None:
+    """Early in life the classifier says safe; late in life (low RUL) it says at risk."""
+    early = client.post("/predict", json=_payload("FD001", n_cycles=15)).json()["risk_30_cycles"]
+    late = client.post("/predict", json=_payload("FD001", n_cycles=60)).json()["risk_30_cycles"]
+    assert late["score"] > early["score"]
+    assert late["at_risk"] and not early["at_risk"]
 
 
 def test_predict_is_order_independent(client: TestClient) -> None:

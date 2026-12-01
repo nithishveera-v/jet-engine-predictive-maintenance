@@ -35,3 +35,9 @@ models/*
 # OS files
 .DS_Store
 .ruv-swarm/
+.claude-flow/
+.swarm/
+.env
+.env.*
+*.log
+.venv
