@@ -7,7 +7,6 @@ exposes last-cycle and full-trajectory RUL prediction. Model code is only *loade
 from __future__ import annotations
 
 import json
-import os
 import threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +17,7 @@ import pandas as pd
 
 from turbofan_pdm.classification.bundle import ClassifierBundle, load_classifier_bundle
 from turbofan_pdm.data.loader import SUBSET_METADATA
+from turbofan_pdm.demo import resolve_models_dir
 from turbofan_pdm.features.pipeline import RULFeaturePipeline
 from turbofan_pdm.models.trainer import load_trained_bundle
 
@@ -27,7 +27,8 @@ DEFAULT_MODELS_DIR = "models"
 
 
 def default_models_dir() -> Path:
-    return Path(os.environ.get("TURBOFAN_MODELS_DIR", DEFAULT_MODELS_DIR))
+    """``TURBOFAN_MODELS_DIR``, else ``models/``, else the committed ``demo_artifacts/models``."""
+    return resolve_models_dir()
 
 
 class ModelNotAvailableError(RuntimeError):
@@ -51,9 +52,15 @@ class LoadedModel:
 class ModelRegistry:
     """Lazy, thread-safe cache of the best trained bundle per C-MAPSS subset."""
 
-    def __init__(self, models_dir: str | Path | None = None, device: str = "cpu") -> None:
+    def __init__(
+        self,
+        models_dir: str | Path | None = None,
+        device: str = "cpu",
+        max_cached: int | None = None,
+    ) -> None:
         self.models_dir = Path(models_dir) if models_dir is not None else default_models_dir()
         self.device = device
+        self.max_cached = max_cached  # keep at most this many bundles in memory (oldest evicted)
         self._cache: dict[str, LoadedModel] = {}
         self._lock = threading.Lock()
 
@@ -92,6 +99,8 @@ class ModelRegistry:
             pipeline, model = load_trained_bundle(self.models_dir, subset, name, device=self.device)
             clf = load_classifier_bundle(self.models_dir, subset)
             loaded = LoadedModel(subset, name, meta.get("cv_rmse"), pipeline, model, clf)
+            while self.max_cached and len(self._cache) >= self.max_cached:
+                self._cache.pop(next(iter(self._cache)))
             self._cache[subset] = loaded
             return loaded
 

@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any
 
 import joblib
-import mlflow
 import numpy as np
 import pandas as pd
 from sklearn.dummy import DummyRegressor
@@ -288,6 +287,8 @@ def _load_cached_model_result(
             artifact_path=artifact_path,
         )
 
+    import mlflow  # training-only dependency, kept out of the serving import path
+
     exp = mlflow.get_experiment_by_name(experiment_name)
     if exp is None:
         return None
@@ -464,6 +465,8 @@ def train_subset_models(
             )
 
             if log_mlflow:
+                import mlflow  # training-only dependency
+
                 with mlflow.start_run(run_name=f"{subset}-{model_name}"):
                     mlflow.log_params(
                         {

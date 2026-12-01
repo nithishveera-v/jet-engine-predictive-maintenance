@@ -12,7 +12,7 @@ from turbofan_pdm.api.service import (
     predict_last_cycle,
     predict_trajectory,
 )
-from turbofan_pdm.data.loader import get_test_last_cycles, load_subset
+from turbofan_pdm.data.loader import get_test_last_cycles, load_test_subset
 
 DETAILED_HEADING = "### Detailed Metrics"
 
@@ -48,7 +48,7 @@ def load_model_comparison(path: str | Path = "reports/results_p2.md") -> pd.Data
 
 def fleet_overview(loaded: LoadedModel, raw_dir: str | Path, subset: str) -> pd.DataFrame:
     """Predicted vs. true RUL for every official test engine of ``subset`` (last cycle)."""
-    _, test_df, rul = load_subset(raw_dir, subset)
+    test_df, rul = load_test_subset(raw_dir, subset)
     last = predict_last_cycle(loaded, test_df)
     truth = get_test_last_cycles(test_df, rul)[["unit_id", "rul"]].rename(
         columns={"rul": "true_rul"}
@@ -70,7 +70,7 @@ def engine_trend(
     loaded: LoadedModel, raw_dir: str | Path, subset: str, unit_id: int
 ) -> pd.DataFrame:
     """Predicted RUL at every observed cycle of one official test engine."""
-    _, test_df, _ = load_subset(raw_dir, subset)
+    test_df, _ = load_test_subset(raw_dir, subset)
     eng = test_df[test_df["unit_id"] == unit_id]
     if eng.empty:
         raise ValueError(f"Engine {unit_id} not found in {subset} test set.")

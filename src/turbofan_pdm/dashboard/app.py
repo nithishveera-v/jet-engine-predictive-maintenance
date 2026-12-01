@@ -13,15 +13,17 @@ import streamlit as st
 
 from turbofan_pdm.api.service import RISK_HORIZON_CYCLES, ModelRegistry
 from turbofan_pdm.dashboard.data import engine_trend, fleet_overview, load_model_comparison
+from turbofan_pdm.demo import is_demo, resolve_raw_dir
 
-RAW_DIR = Path(os.environ.get("TURBOFAN_RAW_DIR", "data/raw"))
+RAW_DIR = resolve_raw_dir()
 RESULTS_MD = Path(os.environ.get("TURBOFAN_RESULTS_MD", "reports/results_p2.md"))
 DRIFT_MD = Path(os.environ.get("TURBOFAN_DRIFT_MD", "reports/drift.md"))
 
 
 @st.cache_resource
 def get_registry() -> ModelRegistry:
-    return ModelRegistry()
+    # One bundle in memory at a time keeps the hosted demo well under 1 GB of RAM.
+    return ModelRegistry(max_cached=1)
 
 
 @st.cache_data(show_spinner="Predicting RUL for the test fleet…")
@@ -99,12 +101,20 @@ def main() -> None:
     st.title("Turbofan predictive maintenance")
     reg = get_registry()
     subsets = reg.available_subsets()
+    if is_demo(reg.models_dir):
+        st.info(
+            "Live demo: bundled lightweight models and the official C-MAPSS test sets "
+            "(NASA, public domain). Simulated data, not a real fleet."
+        )
     page = st.sidebar.radio(
         "View", ["Fleet overview", "Engine RUL trend", "Model comparison", "Drift"]
     )
     if page in {"Fleet overview", "Engine RUL trend"}:
         if not subsets or not RAW_DIR.exists():
-            st.error("No trained models or raw data found. Run `make data train` first.")
+            st.error(
+                "No trained models or raw data found. Run `make data train`, or restore "
+                "`demo_artifacts/` to use the bundled demo."
+            )
             return
         subset = st.sidebar.selectbox("Subset", subsets)
         (page_fleet if page == "Fleet overview" else page_engine)(subset)

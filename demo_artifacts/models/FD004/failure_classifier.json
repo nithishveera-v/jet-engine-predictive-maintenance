@@ -1,0 +1,6 @@
+{
+  "subset": "FD004",
+  "model_name": "random_forest",
+  "horizon_cycles": 30,
+  "threshold": 0.09310118501122515
+}

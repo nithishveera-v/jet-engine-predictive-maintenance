@@ -1,0 +1,14 @@
+{
+  "subset": "FD001",
+  "best_model_name": "gru_rnn",
+  "cv_rmse": 12.298131415998993,
+  "best_params": {
+    "dropout": 0.2,
+    "lr": 0.002,
+    "hidden_size": 64,
+    "num_layers": 2,
+    "epochs": 12
+  },
+  "artifact_file": "gru_rnn.pt",
+  "pipeline_file": "feature_pipeline.joblib"
+}
