@@ -34,3 +34,4 @@ models/*
 
 # OS files
 .DS_Store
+.ruv-swarm/
