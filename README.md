@@ -116,11 +116,12 @@ The flag comes from the P3 classifier of that subset (best out-of-fold PR-AUC) a
 
 ## Live demo
 
-The dashboard is the **Jet Engine Health Monitor**: a dark-navy/amber UI with top tabs (Fleet, Engine, Models, Drift, Maintenance cost), status-coloured KPI cards (red RUL ≤ 30, amber 31-60, green > 60), a per-engine RUL gauge and trend, grouped model-comparison bars with the best model per subset marked, and the P3 maintenance-policy cost per engine (euro figures are labelled as assumptions; the bundled `demo_artifacts/p3_policy.json` is written by `scripts/build_demo_artifacts.py`).
+The dashboard is the **Jet Engine Health Monitor**: a light, table-first UI for maintenance engineers with top tabs (Fleet, Engine, Models, Drift, Maintenance cost). Fleet shows a row of fleet statistics (Critical RUL ≤ 30, Watch 31-60, Healthy > 60), a sortable engine table with status dots and a predicted-RUL histogram; Engine shows the predicted RUL with a bullet bar and the RUL trend against the 30-cycle threshold; Models compares all models per subset with grouped bars (best model per subset in blue); Drift shows the KS statistic per sensor; Maintenance cost compares the P3 policies per engine (euro figures are labelled as assumptions; the bundled `demo_artifacts/p3_policy.json` is written by `scripts/build_demo_artifacts.py`).
 
 ![Fleet tab](docs/figures/dashboard_fleet.png)
 ![Engine tab](docs/figures/dashboard_engine.png)
 ![Models tab](docs/figures/dashboard_models.png)
+![Drift tab](docs/figures/dashboard_drift.png)
 ![Maintenance cost tab](docs/figures/dashboard_cost.png)
 
 Try the dashboard in the browser: **https://jet-engine-pdm.streamlit.app**. It serves the four official C-MAPSS test sets with the best model per subset (a GRU network) and the 30-cycle failure classifier, using the small bundle in `demo_artifacts/` (about 8 MB: models, feature pipelines, gzipped test trajectories, end-of-life RUL labels; no training data, no random forests). The data is simulated, not a real fleet.
