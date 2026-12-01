@@ -39,7 +39,7 @@ dependencies = [
 serve = [
     "fastapi==0.115.12",
     "uvicorn==0.34.2",
-    "streamlit==1.45.1",
+    "streamlit==1.51.0",
     "httpx==0.28.1",
     "requests==2.32.3",
 ]

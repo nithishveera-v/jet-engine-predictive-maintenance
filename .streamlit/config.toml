@@ -4,10 +4,23 @@ headless = true
 [browser]
 gatherUsageStats = false
 
+# No `base`: Streamlit's menu (top right, three dots) -> Settings offers "Use system
+# setting", "Light" and "Dark", and starts on the system setting. The dashboard reads the
+# active one with st.context.theme.type and colours its CSS and Plotly charts to match
+# (palettes in src/turbofan_pdm/dashboard/theme.py).
 [theme]
-base = "dark"
+font = "sans serif"
+
+[theme.light]
+primaryColor = "#1F4FD8"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F7F7F5"
+textColor = "#111827"
+borderColor = "#E5E7EB"
+
+[theme.dark]
 primaryColor = "#4DA3FF"
 backgroundColor = "#0E1117"
 secondaryBackgroundColor = "#1A1F2B"
 textColor = "#FAFAFA"
-font = "sans serif"
+borderColor = "#262B36"
