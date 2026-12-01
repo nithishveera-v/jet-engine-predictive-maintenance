@@ -1,0 +1,12 @@
+.git
+.venv
+.ruv-swarm
+**/__pycache__
+.pytest_cache
+.ruff_cache
+mlruns
+data
+models
+notebooks
+tests
+reports/figures

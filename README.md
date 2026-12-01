@@ -15,9 +15,23 @@ make data      # Download & SHA-256 verify NASA C-MAPSS (FD001-FD004) into data/
 make eda       # Run EDA + clustering pipeline, log to ./mlruns, execute 01_eda.ipynb
 make train     # Train & GroupKFold-select P2 RUL models (FD001-FD004 -> models/)
 make evaluate  # Evaluate on official NASA test sets -> reports/results_p2.md
+make serve     # FastAPI on :8000 (/health, /predict, docs at /docs)
+make dashboard # Streamlit on :8501 (fleet, engine trend, model comparison, drift)
+make drift     # KS-test train-vs-test sensor drift -> reports/drift.{md,html}
+make docker    # docker compose build (api + dashboard; mount ./models and ./data/raw)
 make test      # Run pytest unit & leakage suite
 make lint      # Run ruff lint & format checks
 ```
+
+## Serving (Phase P4)
+
+`POST /predict` takes `{"subset": "FD001", "unit_id": 7, "cycles": [{cycle, op_setting_1..3, sensor_1..21}, ...]}`
+and returns the predicted RUL from the best CV-selected model for that subset plus a 30-cycle
+risk flag. The flag is a **placeholder** (`predicted RUL <= 30`) until the P3 classifier is merged.
+Fewer than 30 cycles returns a `warning` (the GRU pads the front). Models are read from
+`TURBOFAN_MODELS_DIR` (default `models/`). Through the API, the last-cycle test RMSE equals P2
+(FD001 13.93, FD004 13.10). The drift report compares train vs. test with a KS test; test engines
+stop before failure, so some shift is expected by construction.
 
 ## Structure
 

@@ -1,4 +1,4 @@
-.PHONY: setup data test lint format eda train evaluate clean
+.PHONY: setup data test lint format eda train evaluate clean serve dashboard docker drift
 
 PYTHON ?= $(shell command -v python3.12 || command -v python3.11 || command -v python3)
 VENV := .venv
@@ -7,6 +7,9 @@ VENV_PIP := $(VENV)/bin/pip
 VENV_RUFF := $(VENV)/bin/ruff
 VENV_PYTEST := $(VENV)/bin/pytest
 CONFIG ?= configs/default.yaml
+HOST ?= 127.0.0.1
+API_PORT ?= 8000
+DASH_PORT ?= 8501
 
 setup:
 	@if [ ! -d "$(VENV)" ]; then \
@@ -28,6 +31,18 @@ train:
 
 evaluate:
 	$(VENV_PY) -u scripts/evaluate_rul.py --config $(CONFIG)
+
+serve:
+	$(VENV_PY) -m uvicorn turbofan_pdm.api.app:app --host $(HOST) --port $(API_PORT)
+
+dashboard:
+	$(VENV_PY) -m streamlit run src/turbofan_pdm/dashboard/app.py --server.port $(DASH_PORT)
+
+drift:
+	$(VENV_PY) scripts/drift_report.py --config $(CONFIG)
+
+docker:
+	docker compose build
 
 test:
 	$(VENV_PYTEST)
