@@ -1,4 +1,4 @@
-.PHONY: setup data test lint format eda train evaluate clean
+.PHONY: setup data test lint format eda train evaluate p3 clean
 
 PYTHON ?= $(shell command -v python3.12 || command -v python3.11 || command -v python3)
 VENV := .venv
@@ -28,6 +28,9 @@ train:
 
 evaluate:
 	$(VENV_PY) -u scripts/evaluate_rul.py --config $(CONFIG)
+
+p3:
+	$(VENV_PY) -u scripts/run_p3.py --config $(CONFIG)
 
 test:
 	$(VENV_PYTEST)
