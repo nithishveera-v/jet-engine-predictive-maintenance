@@ -1,5 +1,6 @@
-"""Feature engineering: flat-sensor removal, PCA, and operating-regime clustering."""
+"""Feature engineering: flat-sensor removal, PCA, regime clustering, and RUL pipelines."""
 
+from turbofan_pdm.features.pipeline import RULFeaturePipeline
 from turbofan_pdm.features.regimes import (
     DBSCANComparisonResult,
     KMeansSweepRow,
@@ -25,6 +26,7 @@ __all__ = [
     "FlatSensorReport",
     "KMeansSweepRow",
     "PCAResult",
+    "RULFeaturePipeline",
     "RegimeKMeansResult",
     "RegimeNormalizer",
     "compare_dbscan_regimes",

@@ -35,3 +35,27 @@ reports:
   figures_dir: "reports/figures"
   eda_report_path: "reports/eda.md"
   eda_notebook_path: "notebooks/01_eda.ipynb"
+  results_p2_path: "reports/results_p2.md"
+
+p2_models:
+  cv_folds: 5
+  rolling_windows: [5, 15]
+  sequence_length: 30
+  models_dir: "models"
+  mlflow_experiment_name: "turbofan-pdm-p2-rul"
+  lasso_alphas: [0.05, 0.2, 1.0]
+  ridge_alphas: [1.0, 10.0, 100.0]
+  rf_n_estimators: 100
+  rf_max_depths: [8, 12]
+  rf_min_samples_leaf: [5]
+  hgbr_max_iters: [150]
+  hgbr_max_depths: [4, 6]
+  hgbr_learning_rates: [0.08]
+  rnn_hidden_sizes: [48, 64]
+  rnn_num_layers: 2
+  rnn_dropout: 0.2
+  rnn_lr_grid: [0.002]
+  rnn_batch_size: 512
+  rnn_max_epochs: 16
+  rnn_patience: 4
+  rnn_device: "cpu"

@@ -22,6 +22,10 @@ data/processed/*
 mlruns/
 mlartifacts/
 
+# Trained model bundles
+models/*
+!models/.gitkeep
+
 # Tool caches
 .pytest_cache/
 .ruff_cache/

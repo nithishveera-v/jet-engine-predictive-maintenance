@@ -61,6 +61,34 @@ class ReportsConfig:
     figures_dir: Path
     eda_report_path: Path
     eda_notebook_path: Path
+    results_p2_path: Path
+
+
+@dataclass(frozen=True)
+class P2ModelsConfig:
+    """Phase P2 RUL modeling and CV configuration."""
+
+    cv_folds: int
+    rolling_windows: list[int]
+    sequence_length: int
+    models_dir: Path
+    mlflow_experiment_name: str
+    lasso_alphas: list[float]
+    ridge_alphas: list[float]
+    rf_n_estimators: int
+    rf_max_depths: list[int]
+    rf_min_samples_leaf: list[int]
+    hgbr_max_iters: list[int]
+    hgbr_max_depths: list[int]
+    hgbr_learning_rates: list[float]
+    rnn_hidden_sizes: list[int]
+    rnn_num_layers: int
+    rnn_dropout: float
+    rnn_lr_grid: list[float]
+    rnn_batch_size: int
+    rnn_max_epochs: int
+    rnn_patience: int
+    rnn_device: str
 
 
 @dataclass(frozen=True)
@@ -74,6 +102,7 @@ class ProjectConfig:
     regimes: RegimesConfig
     tracking: TrackingConfig
     reports: ReportsConfig
+    p2_models: P2ModelsConfig
 
 
 def _resolve_path(raw_path: str, base_dir: Path | None) -> Path:
@@ -102,6 +131,7 @@ def load_config(
     regimes = raw["regimes"]
     tracking = raw["tracking"]
     reports = raw["reports"]
+    p2 = raw["p2_models"]
 
     return ProjectConfig(
         name=str(project["name"]),
@@ -139,5 +169,29 @@ def load_config(
             figures_dir=_resolve_path(str(reports["figures_dir"]), root),
             eda_report_path=_resolve_path(str(reports["eda_report_path"]), root),
             eda_notebook_path=_resolve_path(str(reports["eda_notebook_path"]), root),
+            results_p2_path=_resolve_path(str(reports["results_p2_path"]), root),
+        ),
+        p2_models=P2ModelsConfig(
+            cv_folds=int(p2["cv_folds"]),
+            rolling_windows=[int(w) for w in p2["rolling_windows"]],
+            sequence_length=int(p2["sequence_length"]),
+            models_dir=_resolve_path(str(p2["models_dir"]), root),
+            mlflow_experiment_name=str(p2["mlflow_experiment_name"]),
+            lasso_alphas=[float(a) for a in p2["lasso_alphas"]],
+            ridge_alphas=[float(a) for a in p2["ridge_alphas"]],
+            rf_n_estimators=int(p2["rf_n_estimators"]),
+            rf_max_depths=[int(d) for d in p2["rf_max_depths"]],
+            rf_min_samples_leaf=[int(m) for m in p2["rf_min_samples_leaf"]],
+            hgbr_max_iters=[int(i) for i in p2["hgbr_max_iters"]],
+            hgbr_max_depths=[int(d) for d in p2["hgbr_max_depths"]],
+            hgbr_learning_rates=[float(lr) for lr in p2["hgbr_learning_rates"]],
+            rnn_hidden_sizes=[int(h) for h in p2["rnn_hidden_sizes"]],
+            rnn_num_layers=int(p2["rnn_num_layers"]),
+            rnn_dropout=float(p2["rnn_dropout"]),
+            rnn_lr_grid=[float(lr) for lr in p2["rnn_lr_grid"]],
+            rnn_batch_size=int(p2["rnn_batch_size"]),
+            rnn_max_epochs=int(p2["rnn_max_epochs"]),
+            rnn_patience=int(p2["rnn_patience"]),
+            rnn_device=str(p2["rnn_device"]),
         ),
     )

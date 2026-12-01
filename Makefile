@@ -1,4 +1,4 @@
-.PHONY: setup data test lint format eda clean
+.PHONY: setup data test lint format eda train evaluate clean
 
 PYTHON ?= $(shell command -v python3.12 || command -v python3.11 || command -v python3)
 VENV := .venv
@@ -22,6 +22,12 @@ eda:
 	$(VENV_PY) scripts/run_eda.py --config $(CONFIG)
 	$(VENV_PY) -m jupyter nbconvert --to notebook --execute notebooks/01_eda.ipynb --inplace --ExecutePreprocessor.timeout=300 2>/dev/null || \
 	$(VENV_PY) -c "import nbformat; from nbclient import NotebookClient; nb = nbformat.read('notebooks/01_eda.ipynb', as_version=4); NotebookClient(nb, timeout=300, kernel_name='python3').execute(); nbformat.write(nb, 'notebooks/01_eda.ipynb')"
+
+train:
+	$(VENV_PY) -u scripts/train_rul.py --config $(CONFIG)
+
+evaluate:
+	$(VENV_PY) -u scripts/evaluate_rul.py --config $(CONFIG)
 
 test:
 	$(VENV_PYTEST)
