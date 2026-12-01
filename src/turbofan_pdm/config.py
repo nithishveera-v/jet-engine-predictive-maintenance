@@ -92,6 +92,77 @@ class P2ModelsConfig:
 
 
 @dataclass(frozen=True)
+class CostsConfig:
+    """Illustrative maintenance cost assumptions (euros). Not measured data."""
+
+    planned_maintenance_eur: float
+    unplanned_failure_eur: float
+    lost_life_eur_per_cycle: float
+
+
+@dataclass(frozen=True)
+class SurvivalConfig:
+    """Kaplan-Meier / Cox settings."""
+
+    early_life_cycles: int
+    cox_penalizer: float
+    ph_alpha: float
+    curve_max_cycle: int
+    risk_profile_quantiles: list[float]
+    conditional_horizon: int
+
+
+@dataclass(frozen=True)
+class ClassifierConfig:
+    """'Fails within N cycles' classifier settings."""
+
+    horizon_cycles: int
+    cv_folds: int
+    logreg_c: float
+    logreg_max_iter: int
+    svm_c: float
+    svm_gamma: str
+    svm_max_train_rows: int
+    rf_n_estimators: int
+    rf_max_depth: int
+    rf_min_samples_leaf: int
+    threshold_candidates: int
+
+
+@dataclass(frozen=True)
+class CountsConfig:
+    """Fleet alarm-count model settings."""
+
+    baseline_cycles: int
+    alarm_sigma: float
+    overdispersion_alpha: float
+
+
+@dataclass(frozen=True)
+class PolicyConfig:
+    """Maintenance policy simulation settings."""
+
+    fixed_interval_grid: list[int]
+    alarm_consecutive: int
+    threshold_candidates: int
+    primary_model: str
+    sensitivity_failure_ratios: list[float]
+    sensitivity_lost_life_eur_per_cycle: list[float]
+
+
+@dataclass(frozen=True)
+class P3Config:
+    """Phase P3 configuration."""
+
+    results_p3_path: Path
+    costs: CostsConfig
+    survival: SurvivalConfig
+    classifier: ClassifierConfig
+    counts: CountsConfig
+    policy: PolicyConfig
+
+
+@dataclass(frozen=True)
 class ProjectConfig:
     """Top-level typed configuration."""
 
@@ -103,6 +174,7 @@ class ProjectConfig:
     tracking: TrackingConfig
     reports: ReportsConfig
     p2_models: P2ModelsConfig
+    p3: P3Config | None = None
 
 
 def _resolve_path(raw_path: str, base_dir: Path | None) -> Path:
@@ -110,6 +182,51 @@ def _resolve_path(raw_path: str, base_dir: Path | None) -> Path:
     if base_dir is not None and not path.is_absolute():
         return base_dir / path
     return path
+
+
+def _load_p3(raw: dict[str, Any], root: Path | None) -> P3Config:
+    return P3Config(
+        results_p3_path=_resolve_path(str(raw["results_p3_path"]), root),
+        costs=CostsConfig(**{k: float(v) for k, v in raw["costs"].items()}),
+        survival=SurvivalConfig(
+            early_life_cycles=int(raw["survival"]["early_life_cycles"]),
+            cox_penalizer=float(raw["survival"]["cox_penalizer"]),
+            ph_alpha=float(raw["survival"]["ph_alpha"]),
+            curve_max_cycle=int(raw["survival"]["curve_max_cycle"]),
+            risk_profile_quantiles=[float(q) for q in raw["survival"]["risk_profile_quantiles"]],
+            conditional_horizon=int(raw["survival"]["conditional_horizon"]),
+        ),
+        classifier=ClassifierConfig(
+            horizon_cycles=int(raw["classifier"]["horizon_cycles"]),
+            cv_folds=int(raw["classifier"]["cv_folds"]),
+            logreg_c=float(raw["classifier"]["logreg_c"]),
+            logreg_max_iter=int(raw["classifier"]["logreg_max_iter"]),
+            svm_c=float(raw["classifier"]["svm_c"]),
+            svm_gamma=str(raw["classifier"]["svm_gamma"]),
+            svm_max_train_rows=int(raw["classifier"]["svm_max_train_rows"]),
+            rf_n_estimators=int(raw["classifier"]["rf_n_estimators"]),
+            rf_max_depth=int(raw["classifier"]["rf_max_depth"]),
+            rf_min_samples_leaf=int(raw["classifier"]["rf_min_samples_leaf"]),
+            threshold_candidates=int(raw["classifier"]["threshold_candidates"]),
+        ),
+        counts=CountsConfig(
+            baseline_cycles=int(raw["counts"]["baseline_cycles"]),
+            alarm_sigma=float(raw["counts"]["alarm_sigma"]),
+            overdispersion_alpha=float(raw["counts"]["overdispersion_alpha"]),
+        ),
+        policy=PolicyConfig(
+            fixed_interval_grid=[int(i) for i in raw["policy"]["fixed_interval_grid"]],
+            alarm_consecutive=int(raw["policy"]["alarm_consecutive"]),
+            threshold_candidates=int(raw["policy"]["threshold_candidates"]),
+            primary_model=str(raw["policy"]["primary_model"]),
+            sensitivity_failure_ratios=[
+                float(r) for r in raw["policy"]["sensitivity_failure_ratios"]
+            ],
+            sensitivity_lost_life_eur_per_cycle=[
+                float(r) for r in raw["policy"]["sensitivity_lost_life_eur_per_cycle"]
+            ],
+        ),
+    )
 
 
 def load_config(
@@ -132,6 +249,8 @@ def load_config(
     tracking = raw["tracking"]
     reports = raw["reports"]
     p2 = raw["p2_models"]
+
+    p3_cfg = _load_p3(raw["p3"], root) if "p3" in raw else None
 
     return ProjectConfig(
         name=str(project["name"]),
@@ -194,4 +313,5 @@ def load_config(
             rnn_patience=int(p2["rnn_patience"]),
             rnn_device=str(p2["rnn_device"]),
         ),
+        p3=p3_cfg,
     )

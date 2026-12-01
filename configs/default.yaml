@@ -59,3 +59,51 @@ p2_models:
   rnn_max_epochs: 16
   rnn_patience: 4
   rnn_device: "cpu"
+
+# ---------------------------------------------------------------------------
+# Phase P3: survival analysis, 30-cycle classifier, fleet fault counts, policy simulation.
+# ---------------------------------------------------------------------------
+p3:
+  results_p3_path: "reports/results_p3.md"
+
+  # ILLUSTRATIVE ASSUMPTIONS, not measured data: C-MAPSS has no cost information.
+  # Every euro figure in reports/results_p3.md scales with these three numbers; the report
+  # includes a sensitivity analysis over them. Replace with operator-specific figures.
+  costs:
+    planned_maintenance_eur: 20000.0      # scheduled shop visit, engine still serviceable
+    unplanned_failure_eur: 250000.0       # in-service failure: AOG, secondary damage, disruption
+    lost_life_eur_per_cycle: 150.0        # value of useful life forfeited per cycle by early removal
+
+  survival:
+    early_life_cycles: 15      # covariates = mean of first K cycles (shortest test engine has 19)
+    cox_penalizer: 0.1         # ridge penalty: 14 collinear sensor covariates, 100-260 engines
+    ph_alpha: 0.05             # significance level of the proportional-hazards (Schoenfeld) test
+    curve_max_cycle: 400
+    risk_profile_quantiles: [0.1, 0.5, 0.9]
+    conditional_horizon: 30    # cycles; links Cox output to the 30-cycle classifier
+
+  classifier:
+    horizon_cycles: 30         # label = engine fails within this many cycles
+    cv_folds: 5
+    logreg_c: 1.0
+    logreg_max_iter: 500
+    svm_c: 1.0
+    svm_gamma: "scale"
+    svm_max_train_rows: 6000   # RBF SVM is O(n^2); fit on a seeded random subsample of train rows
+    rf_n_estimators: 150
+    rf_max_depth: 12
+    rf_min_samples_leaf: 5
+    threshold_candidates: 300  # cap on candidate thresholds scanned for the cost minimum
+
+  counts:
+    baseline_cycles: 30        # healthy reference = first N cycles of each engine
+    alarm_sigma: 3.0           # exceedance when health index > baseline mean + k * baseline std
+    overdispersion_alpha: 0.05
+
+  policy:
+    fixed_interval_grid: [80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200]
+    alarm_consecutive: 2       # model alarm needs this many consecutive cycles above threshold
+    threshold_candidates: 60
+    primary_model: "logistic_regression"   # best out-of-fold PR-AUC in 3 of 4 subsets (section 3.1); drives sensitivity
+    sensitivity_failure_ratios: [2.0, 5.0, 12.5, 25.0, 50.0]   # unplanned / planned cost
+    sensitivity_lost_life_eur_per_cycle: [0.0, 75.0, 150.0, 300.0, 600.0]

@@ -1,4 +1,4 @@
-.PHONY: setup data test lint format eda train evaluate clean serve dashboard docker drift
+.PHONY: setup data test lint format eda train evaluate p3 clean serve dashboard docker drift
 
 PYTHON ?= $(shell command -v python3.12 || command -v python3.11 || command -v python3)
 VENV := .venv
@@ -43,6 +43,9 @@ drift:
 
 docker:
 	docker compose build
+
+p3:
+	$(VENV_PY) -u scripts/run_p3.py --config $(CONFIG)
 
 test:
 	$(VENV_PYTEST)
