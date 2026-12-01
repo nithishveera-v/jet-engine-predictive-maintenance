@@ -1,0 +1,37 @@
+project:
+  name: turbofan-pdm
+  random_seed: 42
+
+data:
+  url: "https://phm-datasets.s3.amazonaws.com/NASA/6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip"
+  outer_zip_sha256: "c9c5dec12a945a82e8bb4446589d7fb3cc057b5e5d81fa1a12e25ee9912ad3b2"
+  inner_zip_member: "6. Turbofan Engine Degradation Simulation Data Set/CMAPSSData.zip"
+  inner_zip_sha256: "74bef434a34db25c7bf72e668ea4cd52afe5f2cf8e44367c55a82bfd91a5a34f"
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  subsets: ["FD001", "FD002", "FD003", "FD004"]
+  rul_cap: 125
+
+features:
+  flat_std_threshold: 1.0e-6
+  flat_unique_threshold: 1
+  high_corr_threshold: 0.98
+  pca_variance_target: 0.95
+
+regimes:
+  op_setting_cols: ["op_setting_1", "op_setting_2", "op_setting_3"]
+  multi_regime_subsets: ["FD002", "FD004"]
+  kmeans_k_range: [2, 3, 4, 5, 6, 7, 8]
+  expected_regimes_multi: 6
+  dbscan_eps: 0.35
+  dbscan_min_samples: 25
+
+tracking:
+  mlflow_tracking_uri: "./mlruns"
+  experiment_name: "turbofan-pdm-p1-eda"
+
+reports:
+  output_dir: "reports"
+  figures_dir: "reports/figures"
+  eda_report_path: "reports/eda.md"
+  eda_notebook_path: "notebooks/01_eda.ipynb"
