@@ -1,10 +1,10 @@
-# Turbofan Predictive Maintenance (`turbofan-pdm`)
+# Jet Engine Predictive Maintenance (NASA C-MAPSS turbofan data)
 
 Predictive maintenance for jet-engine fleets on the NASA C-MAPSS simulation data (`FD001`–`FD004`): remaining-useful-life (RUL) regression, survival analysis, a cost-tuned "fails within 30 cycles" classifier, fleet fault-count models, and a maintenance-policy simulation, served through a FastAPI endpoint and a Streamlit dashboard.
 
 **Business result (simulated engines, assumed costs).** With assumed costs of EUR 20,000 for planned maintenance, EUR 250,000 for an unplanned in-service failure and EUR 150 per cycle of forfeited life, a classifier-driven removal policy costs **EUR 23,124 per engine** against EUR 250,000 for run-to-failure and EUR 35,301 for the best fixed service interval (engine-weighted over 709 training engines; theoretical oracle: EUR 20,150). In the sensitivity grid the model-driven policy beats run-to-failure in 25 of 25 cost scenarios and the best fixed interval in 20 of 25. The euro figures follow entirely from assumed costs and simulated data; see [Limitations](#limitations).
 
-Author: _placeholder_ · License: MIT · Python 3.11–3.13
+Author: [nithishveera-v](https://github.com/nithishveera-v) · License: MIT · Python 3.11–3.13
 
 ## Architecture
 
