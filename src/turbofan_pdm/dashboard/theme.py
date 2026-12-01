@@ -162,22 +162,39 @@ html, body, [class*="st-"], .stMarkdown, button, input, select, textarea {{
 footer, [data-testid="stDecoration"], [data-testid="stAppDeployButton"],
 [data-testid="stStatusWidget"], [data-testid="stHeaderActionElements"],
 .st-key-{WATCH_KEY} {{ display: none; }}
-header[data-testid="stHeader"] {{ background: transparent; height: 58px;
+header[data-testid="stHeader"] {{ background: {p.bg}; height: 58px;
   pointer-events: none; }}
 header[data-testid="stHeader"] [data-testid="stToolbar"] {{ pointer-events: auto; }}
-.stMainBlockContainer, .block-container {{ padding: 0 40px 40px !important;
+.stMainBlockContainer, .block-container {{ padding: 4.5rem 40px 40px !important;
   max-width: 1400px !important; }}
 [data-testid="stVerticalBlock"] {{ gap: 12px; }}
 [data-testid="stCaptionContainer"], .stCaption {{ color: {p.faint}; font-size: 12px; }}
 
 /* App bar: wordmark left, subset picker right, hairline bottom border */
-.st-key-appbar {{ border-bottom: 1px solid {p.border}; padding: 14px 44px 12px 0;
+.st-key-appbar {{ border-bottom: 1px solid {p.border}; padding: 4px 0 12px 0;
   margin-bottom: 0; }}
-.st-key-appbar [data-testid="stHorizontalBlock"] {{ align-items: center; }}
-.jh-brand {{ display: flex; align-items: center; gap: 10px; color: {p.text}; white-space: nowrap; }}
+.st-key-appbar [data-testid="stHorizontalBlock"] {{ align-items: center; flex-wrap: wrap;
+  row-gap: 8px; }}
+.st-key-appbar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) {{
+  flex: 1 1 260px; min-width: 0; }}
+.st-key-appbar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2) {{
+  flex: 0 0 auto; width: auto; min-width: 100px; }}
+.st-key-appbar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(3) {{
+  flex: 0 0 140px; width: 140px; min-width: 140px; }}
+.jh-brand {{ display: flex; align-items: center; flex-wrap: wrap; gap: 2px 10px;
+  color: {p.text}; }}
 .jh-brand svg {{ flex: none; width: 28px; height: 22px; position: relative; top: 1px; }}
-.jh-title {{ font-size: 18px; font-weight: 600; letter-spacing: -0.015em; }}
-.jh-sub {{ font-size: 13px; color: {p.muted}; margin-left: 6px; }}
+.jh-title {{ white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.015em; }}
+.jh-sub {{ font-size: 13px; color: {p.muted}; margin-left: 6px; white-space: normal; }}
+@media (max-width: 1100px) {{ .jh-sub {{ display: none; }} }}
+@media (max-width: 700px) {{
+  .st-key-appbar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(1) {{
+    flex: 1 1 0; }}
+  .st-key-appbar [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:nth-child(2) {{
+    display: none; }}
+  .st-key-appbar [data-testid="stHorizontalBlock"] {{ flex-wrap: nowrap; }}
+  .jh-title {{ font-size: 16px; }}
+}}
 .jh-pick {{ display: flex; justify-content: flex-end; align-items: center; gap: 8px;
   font-size: 12px; color: {p.muted}; white-space: nowrap; }}
 .jh-pick span[title] {{ cursor: help; border-bottom: 1px dotted {p.faint}; }}
