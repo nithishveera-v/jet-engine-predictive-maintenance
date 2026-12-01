@@ -56,9 +56,28 @@ def _write_bundle(root: Path, subset: str, model_name: str) -> None:
     )
 
 
+def _write_classifier(root: Path, subset: str, threshold: float) -> None:
+    """Tiny logistic classifier bundle (fails within 30 cycles) for the synthetic engines."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+
+    from turbofan_pdm.classification.bundle import ClassifierBundle, save_classifier_bundle
+
+    train = make_engines()
+    pipe = RULFeaturePipeline(n_regimes=1).fit(train)
+    X, _ = pipe.transform_tabular(train)
+    y = (train["rul_raw"].to_numpy() <= 30).astype(int)
+    model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=500)).fit(X, y)
+    save_classifier_bundle(
+        root, ClassifierBundle(subset, "logistic_regression", 30, threshold, pipe, model)
+    )
+
+
 @pytest.fixture(scope="session")
 def models_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
     root = tmp_path_factory.mktemp("models")
     _write_bundle(root, "FD001", "ridge")
     _write_bundle(root, "FD003", "gru_rnn")
+    _write_classifier(root, "FD001", threshold=0.3)  # FD003 deliberately has no classifier
     return root

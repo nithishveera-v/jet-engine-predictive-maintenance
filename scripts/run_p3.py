@@ -20,9 +20,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from turbofan_pdm.classification import (  # noqa: E402
+    best_model_by_pr_auc,
     classifier_costs,
+    fit_deployable_classifier,
     prepare_folds,
     run_classifiers,
+    save_classifier_bundle,
 )
 from turbofan_pdm.classification.pipeline import make_pipeline_for  # noqa: E402
 from turbofan_pdm.config import ProjectConfig, load_config  # noqa: E402
@@ -103,6 +106,10 @@ def classifier_stage(cfg: ProjectConfig, subset: str, train, test, rul) -> dict:
     test_lab = attach_test_rul(test, rul, cfg.data.rul_cap).reset_index(drop=True)
     folds = prepare_folds(train, cfg, nreg)
     runs = run_classifiers(train, test_lab, folds, cfg, nreg, fn, fp)
+    # Deployable bundle for the API/dashboard: best out-of-fold PR-AUC, frozen cost threshold.
+    best = best_model_by_pr_auc(runs)
+    bundle = fit_deployable_classifier(train, cfg, subset, nreg, best, runs[best].threshold)
+    save_classifier_bundle(cfg.p2_models.models_dir, bundle)
     fold_of_row = np.zeros(len(train), dtype=int)
     for fd in folds:
         fold_of_row[fd.val_idx] = fd.fold

@@ -37,17 +37,23 @@ def cached_trend(subset: str, unit_id: int) -> pd.DataFrame:
 def page_fleet(subset: str) -> None:
     fleet = cached_fleet(subset)
     loaded = get_registry().get(subset)
-    st.caption(f"Model: **{loaded.model_name}** (best by cross-validation) · official test engines")
+    st.caption(
+        f"RUL model: **{loaded.model_name}** (best by cross-validation) · "
+        f"30-cycle flag: **{fleet.attrs.get('risk_model')}** "
+        f"({fleet.attrs.get('risk_source')}) · official test engines"
+    )
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Engines", len(fleet))
-    c2.metric(f"At risk (RUL ≤ {RISK_HORIZON_CYCLES})", int(fleet["at_risk"].sum()))
+    c2.metric(f"At risk (fails within {RISK_HORIZON_CYCLES} cycles)", int(fleet["at_risk"].sum()))
     c3.metric("Median predicted RUL", f"{fleet['predicted_rul'].median():.0f}")
     c4.metric("Mean abs. error", f"{fleet['abs_error'].mean():.1f} cycles")
     st.subheader("Predicted RUL distribution")
     st.bar_chart(fleet["predicted_rul"].round().value_counts().sort_index())
     st.subheader("Engines, most urgent first")
     st.dataframe(
-        fleet[["unit_id", "cycle", "predicted_rul", "true_rul", "abs_error", "at_risk"]].round(1),
+        fleet[
+            ["unit_id", "cycle", "predicted_rul", "true_rul", "abs_error", "risk_score", "at_risk"]
+        ].round(3),
         use_container_width=True,
         hide_index=True,
     )

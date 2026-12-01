@@ -30,11 +30,13 @@ PUBLISHED_FD001_BASELINES: list[dict[str, str]] = [
         "source": "Zheng et al. (2017), IEEE ICPHM — Deep LSTM (RUL cap 130)",
         "rmse_fd001": "16.14",
         "nasa_fd001": "338.0",
+        "status": "reported in literature, not verified here",
     },
     {
         "source": "Li et al. (2018), Reliab. Eng. Syst. Saf. — Deep CNN (RUL cap 125)",
         "rmse_fd001": "12.61",
         "nasa_fd001": "273.7",
+        "status": "reported in literature, not verified here",
     },
 ]
 
@@ -278,8 +280,8 @@ def run_evaluation(config_path: Path) -> pd.DataFrame:
         "",
         "## 2. Published Literature Comparison (`FD001`)",
         "",
-        "Figures below are quoted from the cited papers as recalled by the authors of this "
-        "report; they were **not re-verified against the PDFs** (no web access during the run). "
+        "**Reported in literature, not verified here.** Figures below were written down from "
+        "memory of the cited papers and were **not checked against the PDFs**; they may be wrong. "
         "Protocols (RUL cap, window, preprocessing) differ between papers, so treat them as "
         "context, not a like-for-like benchmark. Our GRU is a single run with a single seed.",
         "",
