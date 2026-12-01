@@ -158,6 +158,11 @@ def css(p: Palette) -> str:
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
 html, body, [class*="st-"], .stMarkdown, button, input, select, textarea {{
   font-family: {FONT}; }}
+/* Icons are ligature fonts: the rule above must not reach them or they print their name. */
+[data-testid="stIconMaterial"], [data-testid="stIconMaterial"] *, .material-symbols-rounded,
+.material-symbols-outlined, [class*="material-symbols"], [class*="material-icons"] {{
+  font-family: "Material Symbols Rounded", "Material Symbols Outlined",
+    "Material Icons" !important; }}
 /* Keep Streamlit's header for its menu (three dots -> Settings -> theme); hide the rest. */
 footer, [data-testid="stDecoration"], [data-testid="stAppDeployButton"],
 [data-testid="stStatusWidget"], [data-testid="stHeaderActionElements"],
